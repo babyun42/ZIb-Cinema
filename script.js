@@ -1,11 +1,11 @@
 
 const BACKEND_URL = 'https://zib-cinema.xyz:8443';
 
-// ===== Настройки внешнего вида =====
+
 const SLIDER_FADE_EXTRA_TOP = 10;
 const SLIDER_FADE_EXTRA_BOTTOM = 10;
 
-// ===== Информация о сайте =====
+
 const SITE_INFO_TITLE = 'О сайте';
 const SITE_INFO_TEXT = `Zib-Cinema — просто сайт для просмотра фильмов
 
@@ -19,19 +19,14 @@ const SITE_INFO_TEXT = `Zib-Cinema — просто сайт для просмо
 
 Если вам нравится мой сайт то можете поддрежать меня поставив мне stars на [GitHub](https://github.com/babyun42/ZIb-Cinema)`;
 
-// ============================================================================
-// Material You Expressive — индикатор загрузки из морфящихся фигур
-// 35 фигур (как в наборе Material 3 Expressive). Фигуры вращаются и плавно перетекают одна в другую.
-// ============================================================================
 
-// Какие фигуры показывать по кругу. Названия — из списка ZIB_SHAPES ниже, либо 'all' (все 35 фигур).
 let ZIB_LOADER_SHAPES = ['softBurst', 'cookie9', 'pentagon', 'pill', 'sunny', 'cookie4', 'oval'];
-const ZIB_LOADER_HOLD_MS = 200;   // сколько держится фигура
-const ZIB_LOADER_MORPH_MS = 400;  // сколько длится превращение в следующую
+const ZIB_LOADER_HOLD_MS = 200;
+const ZIB_LOADER_MORPH_MS = 400;
 
-const ZIB_SHAPE_N = 240; // число лучей (точек контура)
+const ZIB_SHAPE_N = 240;
 
-// ---------- геометрия ----------
+
 const _zTAU = Math.PI * 2;
 const _zAng = k => -Math.PI / 2 + _zTAU * (k + 0.5) / ZIB_SHAPE_N;
 const _zPhi = a => a + Math.PI / 2;
@@ -186,7 +181,7 @@ function _zPixels(cols, rows, filled) {
     });
 }
 
-// ---------- 35 фигур ----------
+
 const ZIB_SHAPES = {
     circle:        { name: 'Circle',         build: () => _zRadial(0, 0, () => 1) },
     square:        { name: 'Square',         build: () => _zRadial(0, 0, a => _zSuper(a, 4.4)) },
@@ -301,7 +296,7 @@ function zibShapePath(points) {
     return d + 'Z';
 }
 
-// ---------- анимация ----------
+
 const _zEaseOutBack = t => { const c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
 const _zLoaderIds = () => ZIB_LOADER_SHAPES === 'all' ? Object.keys(ZIB_SHAPES) : ZIB_LOADER_SHAPES.filter(id => ZIB_SHAPES[id]);
 
@@ -393,7 +388,7 @@ function generateDynamicM3Palette(hexColor, mode) {
     const { h, s } = rgbToHsl(r, g, b);
     const isDark = mode === 'dark';
 
-    const surfSat = Math.min(s, 10);
+    const surfSat = isDark ? Math.min(s, 10) : Math.min(s, 30);
     const priSat = Math.min(s, 32);
 
     if (isDark) {
@@ -418,14 +413,14 @@ function generateDynamicM3Palette(hexColor, mode) {
         };
     } else {
         return {
-            surface: hslToRgbStr(h, surfSat, 96),
-            surfaceDim: hslToRgbStr(h, surfSat, 85),
-            surfaceBright: hslToRgbStr(h, surfSat, 98),
+            surface: hslToRgbStr(h, surfSat, 94),
+            surfaceDim: hslToRgbStr(h, surfSat, 84),
+            surfaceBright: hslToRgbStr(h, surfSat, 97),
             surfaceContainerLowest: hslToRgbStr(h, surfSat, 100),
-            surfaceContainerLow: hslToRgbStr(h, surfSat, 94),
-            surfaceContainer: hslToRgbStr(h, surfSat, 91),
-            surfaceContainerHigh: hslToRgbStr(h, surfSat, 88),
-            surfaceContainerHighest: hslToRgbStr(h, surfSat, 84),
+            surfaceContainerLow: hslToRgbStr(h, surfSat, 92),
+            surfaceContainer: hslToRgbStr(h, surfSat, 89),
+            surfaceContainerHigh: hslToRgbStr(h, surfSat, 86),
+            surfaceContainerHighest: hslToRgbStr(h, surfSat, 82),
             onSurface: hslToRgbStr(h, 10, 15),
             secondary: hslToRgbStr(h, 12, 40),
             onSecondary: hslToRgbStr(h, 12, 98),
@@ -489,7 +484,7 @@ function applyTheme(mode, colorHex) {
 })();
 
 
-// ================= ОСНОВНАЯ ЛОГИКА =================
+
 
 const KP_API_KEY = '8c8e1a50-6322-4135-8875-5d40a5420d86';
 const API_HEADERS = { 'X-API-KEY': KP_API_KEY, 'Content-Type': 'application/json' };
@@ -523,10 +518,10 @@ function updateSettingsUIActiveStates() {
         const btn = document.getElementById('theme-mode-btn-' + mode);
         if (!btn) return;
         if (mode === currentThemeMode) {
-            btn.classList.add('border-m3-primary', 'bg-m3-primaryContainer', 'text-m3-onPrimaryContainer');
+            btn.classList.add('border-m3-primary', 'bg-m3-primaryContainer', 'text-m3-onPrimaryContainer', 'is-selected');
             btn.classList.remove('border-m3-outlineVariant/30', 'text-m3-secondary');
         } else {
-            btn.classList.remove('border-m3-primary', 'bg-m3-primaryContainer', 'text-m3-onPrimaryContainer');
+            btn.classList.remove('border-m3-primary', 'bg-m3-primaryContainer', 'text-m3-onPrimaryContainer', 'is-selected');
             btn.classList.add('border-m3-outlineVariant/30', 'text-m3-secondary');
         }
     });
@@ -549,11 +544,11 @@ function updateSettingsUIActiveStates() {
     if (hexLabel) hexLabel.innerText = currentThemeColor.toUpperCase();
 }
 
-// ================= ПЕРЕКЛЮЧАТЕЛИ ИНТЕРФЕЙСА =================
-// Чтобы добавить новую настройку: допишите её сюда, добавьте switch в разметку (data-ui-option="имя")
-// и опишите в CSS, что делает класс offClass на <html>.
+
+
+
 const UI_OPTIONS = {
-    navHover: { storageKey: 'zibUiNavHover', defaultOn: true, offClass: 'no-nav-hover' } // подсветка вкладок шапки при наведении
+    navHover: { storageKey: 'zibUiNavHover', defaultOn: true, offClass: 'no-nav-hover' }
 };
 
 function getUiOption(name) {
@@ -576,7 +571,7 @@ function toggleUiOption(name) {
 
 applyUiOptions();
 
-// ================= МОДАЛЬНЫЕ ОКНА =================
+
 function openModal(id) {
     const m = document.getElementById(id);
     if (!m) return;
@@ -599,7 +594,7 @@ function closeAllModals() {
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllModals(); });
 
-// Превращает [текст](адрес) в кликабельную ссылку, всё остальное экранируется
+
 function formatSiteInfo(text) {
     return esc(text).replace(
         /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
@@ -630,13 +625,13 @@ function openPosterViewer() {
     openModal('poster-viewer');
 }
 
-// ================= АДРЕС СТРАНИЦЫ =================
-// Страница запоминается в адресе (#/popular, #/movie/301), поэтому после F5 вы остаётесь там же,
-// а кнопки браузера «назад/вперёд» тоже работают. Хэш-адреса не требуют настроек сервера и подходят для GitHub Pages.
+
+
+
 const ROUTE_TABS = ['home', 'popular', 'collections', 'profile', 'settings'];
-let routeWritesEnabled = false;      // выключено, пока страница восстанавливается после загрузки
+let routeWritesEnabled = false;
 let currentRouteHash = location.hash;
-let movieOpenedFromList = false;     // фильм открыт из списка в этой сессии → «Назад» = шаг назад в истории
+let movieOpenedFromList = false;
 
 function setRoute(hash) {
     if (!routeWritesEnabled || location.hash === hash) return;
@@ -656,7 +651,7 @@ function isPlayerVisible() {
     return !!v && !v.classList.contains('hidden');
 }
 
-// Кнопки браузера «назад/вперёд» и ручное изменение адреса
+
 function applyRoute() {
     const r = parseRoute(location.hash);
     if (r.type === 'movie') {
@@ -671,20 +666,86 @@ function applyRoute() {
 }
 
 window.addEventListener('hashchange', () => {
-    if (location.hash === currentRouteHash) return; // это мы сами поменяли адрес
+    if (location.hash === currentRouteHash) return;
     currentRouteHash = location.hash;
     closeAllModals();
     applyRoute();
 });
 
+function initHeaderLogoAutohide() {
+    const logo = document.getElementById('header-logo');
+    if (!logo) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const HIDE_AFTER = 10;
+    const SHOW_AFTER = 16;
+    const TOP_ZONE = 32;
+    const LOCK_MS = 380;
+
+    let anchorY = Math.max(0, window.scrollY);
+    let lockedUntil = 0;
+    let frame = 0;
+
+    const setCollapsed = (collapsed) => {
+        if (logo.classList.contains('is-collapsed') === collapsed) return;
+        logo.classList.toggle('is-collapsed', collapsed);
+        lockedUntil = performance.now() + LOCK_MS;
+    };
+
+    const update = () => {
+        frame = 0;
+        const y = Math.max(0, window.scrollY);
+
+        if (!mq.matches) {
+            logo.classList.remove('is-collapsed');
+            anchorY = y;
+            lockedUntil = 0;
+            return;
+        }
+
+        if (performance.now() < lockedUntil) {
+            anchorY = y;
+            return;
+        }
+
+        if (y <= TOP_ZONE) {
+            setCollapsed(false);
+            anchorY = y;
+            return;
+        }
+
+        const dy = y - anchorY;
+        if (dy >= HIDE_AFTER) {
+            setCollapsed(true);
+            anchorY = y;
+        } else if (dy <= -SHOW_AFTER) {
+            setCollapsed(false);
+            anchorY = y;
+        }
+    };
+
+    const onScroll = () => {
+        if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    mq.addEventListener('change', () => {
+        anchorY = Math.max(0, window.scrollY);
+        lockedUntil = 0;
+        update();
+    });
+    update();
+}
+
 window.onload = function() {
-    // восстанавливаем страницу из адреса (без записи в историю)
+
     const initialRoute = parseRoute(location.hash);
     let baseTab = initialRoute.type === 'tab' ? initialRoute.tab : sessionStorage.getItem('zibBackTab');
     if (!ROUTE_TABS.includes(baseTab)) baseTab = 'home';
     switchNavTab(baseTab);
     initSliderFades();
     initSliderArrows();
+    initSliderMouse();
+    initHeaderLogoAutohide();
     loadHomeData();
     renderHistory();
     initAuth();
@@ -703,12 +764,12 @@ window.onload = function() {
     routeWritesEnabled = true;
     if (initialRoute.type === 'movie') {
         openMoviePlayer(initialRoute.id);
-        movieOpenedFromList = false; // после перезагрузки «Назад» ведёт в раздел, откуда открывали фильм
+        movieOpenedFromList = false;
     }
 };
 
 
-// ===== Затухание краёв слайдеров =====
+
 function updateSliderFade(el) {
     const first = el.firstElementChild, last = el.lastElementChild;
     const wrap = el.parentElement;
@@ -716,22 +777,29 @@ function updateSliderFade(el) {
     const fr = wrap && wrap.querySelector('.slider-fade-r');
     if (!first || !last || !fl || !fr) return;
 
-    // Полосы строго по высоте карточек. (Отрицательные отступы слайдера «схлопываются» с контейнером,
-    // поэтому высоту контейнера использовать нельзя — полосы заезжали бы на заголовки.)
+
+
     [fl, fr].forEach(o => {
         o.style.top = (first.offsetTop - SLIDER_FADE_EXTRA_TOP) + 'px';
         o.style.height = (first.offsetHeight + SLIDER_FADE_EXTRA_TOP + SLIDER_FADE_EXTRA_BOTTOM) + 'px';
     });
 
     const box = el.getBoundingClientRect();
-    // Затухание нужно только если крайняя карточка реально обрезана краем слайдера
+
     fl.classList.toggle('is-on', first.getBoundingClientRect().left < box.left - 2);
     fr.classList.toggle('is-on', last.getBoundingClientRect().right > box.right + 2);
 }
 
 function initSliderFades() {
     document.querySelectorAll('.fade-slider').forEach(el => {
-        el.addEventListener('scroll', () => updateSliderFade(el), { passive: true });
+        let frame = null;
+        el.addEventListener('scroll', () => {
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = null;
+                updateSliderFade(el);
+            });
+        }, { passive: true });
         new ResizeObserver(() => updateSliderFade(el)).observe(el);
         new MutationObserver(() => updateSliderFade(el)).observe(el, { childList: true });
         updateSliderFade(el);
@@ -739,22 +807,22 @@ function initSliderFades() {
     window.addEventListener('resize', () => {
         document.querySelectorAll('.fade-slider').forEach(updateSliderFade);
     });
-    // после загрузки шрифтов высота карточек может измениться
+
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => document.querySelectorAll('.fade-slider').forEach(updateSliderFade));
     }
 }
 
-// ===== Кнопки перемотки проявляются при приближении курсора =====
+
 function initSliderArrows() {
-    const NEAR = 140;      // с какого расстояния (px) кнопка начинает проявляться
+    const NEAR = 140;
     const MIN_OPACITY = 0.25;
     let ticking = false, mx = 0, my = 0;
 
     function update() {
         ticking = false;
         document.querySelectorAll('.slider-arrow').forEach(btn => {
-            // Стрелки видны, только когда курсор находится над строкой слайдера
+
             const wrapper = btn.closest('[class*="group/slider"]') || btn.parentElement;
             if (!wrapper || !wrapper.matches(':hover')) {
                 btn.style.opacity = '0';
@@ -775,37 +843,204 @@ function initSliderArrows() {
         if (!ticking) { ticking = true; requestAnimationFrame(update); }
     }, { passive: true });
 
-    // Мгновенно скрываем стрелки, когда курсор покидает строку —
-    // иначе они бы остались на последнем значении до следующего движения мыши
+
+
     document.querySelectorAll('[class*="group/slider"]').forEach(wrapper => {
         wrapper.addEventListener('mouseleave', () => {
             wrapper.querySelectorAll('.slider-arrow').forEach(b => b.style.opacity = '0');
         });
     });
 
-    // На случай, если страница открылась и мышь уже стояла над строкой — прячем всё сразу
+
     document.querySelectorAll('.slider-arrow').forEach(b => b.style.opacity = '0');
+}
+
+function initSliderMouse() {
+    document.querySelectorAll('.fade-slider').forEach(slider => {
+        let active = false;
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let startLeft = 0;
+        let pointerId = null;
+        let suppressClick = false;
+        let lastX = 0;
+        let lastT = 0;
+        let velocity = 0;
+        let momentumFrame = null;
+        let momentumLast = 0;
+        let wheelTarget = 0;
+        let wheelFrame = null;
+        let wheelLast = 0;
+
+        const maxScroll = () => Math.max(0, slider.scrollWidth - slider.clientWidth);
+        const clamp = v => Math.max(0, Math.min(maxScroll(), v));
+
+        const finishMotion = () => {
+            if (!momentumFrame && !wheelFrame) slider.classList.remove('is-gliding');
+        };
+
+        const stopMomentum = () => {
+            if (momentumFrame) cancelAnimationFrame(momentumFrame);
+            momentumFrame = null;
+            momentumLast = 0;
+            finishMotion();
+        };
+
+        const stopWheel = () => {
+            if (wheelFrame) cancelAnimationFrame(wheelFrame);
+            wheelFrame = null;
+            wheelLast = 0;
+            finishMotion();
+        };
+
+        const glide = now => {
+            momentumFrame = null;
+            const dt = momentumLast ? Math.min(50, now - momentumLast) : 16.67;
+            momentumLast = now;
+            if (Math.abs(velocity) < 0.02) { finishMotion(); return; }
+            const before = slider.scrollLeft;
+            slider.scrollLeft = clamp(before + velocity * dt);
+            if (slider.scrollLeft === before) { velocity = 0; finishMotion(); return; }
+            velocity *= Math.pow(0.92, dt / 16.67);
+            momentumFrame = requestAnimationFrame(glide);
+        };
+
+        const settleWheel = now => {
+            wheelFrame = null;
+            const dt = wheelLast ? Math.min(50, now - wheelLast) : 16.67;
+            wheelLast = now;
+            const diff = wheelTarget - slider.scrollLeft;
+            if (Math.abs(diff) < 1) {
+                slider.scrollLeft = wheelTarget;
+                finishMotion();
+                return;
+            }
+            const step = diff * (1 - Math.pow(0.84, dt / 16.67));
+            slider.scrollLeft += Math.abs(step) < 1 ? Math.sign(diff) : step;
+            wheelFrame = requestAnimationFrame(settleWheel);
+        };
+
+        slider.addEventListener('dragstart', e => e.preventDefault());
+
+        slider.addEventListener('click', e => {
+            if (!suppressClick) return;
+            suppressClick = false;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+
+        slider.addEventListener('pointerdown', e => {
+            stopMomentum();
+            stopWheel();
+            velocity = 0;
+            if (e.pointerType === 'touch' || e.button !== 0) return;
+            active = true;
+            dragging = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            startLeft = slider.scrollLeft;
+            wheelTarget = slider.scrollLeft;
+            lastX = e.clientX;
+            lastT = performance.now();
+            pointerId = e.pointerId;
+        });
+
+        slider.addEventListener('pointermove', e => {
+            if (!active || e.pointerId !== pointerId) return;
+            if (e.buttons === 0) { finishDrag(e); return; }
+            if (!dragging) {
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy)) return;
+                dragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                startLeft = slider.scrollLeft;
+                lastX = e.clientX;
+                lastT = performance.now();
+                velocity = 0;
+                slider.classList.add('is-dragging');
+                slider.setPointerCapture(pointerId);
+                return;
+            }
+            const now = performance.now();
+            const dt = Math.max(1, now - lastT);
+            const instant = -(e.clientX - lastX) / dt;
+            velocity = velocity * 0.7 + instant * 0.3;
+            lastX = e.clientX;
+            lastT = now;
+            e.preventDefault();
+            slider.scrollLeft = clamp(startLeft - (e.clientX - startX));
+        });
+
+        const finishDrag = e => {
+            if (!active || (e && e.pointerId !== pointerId)) return;
+            active = false;
+            pointerId = null;
+            slider.classList.remove('is-dragging');
+            if (!dragging) return;
+            dragging = false;
+            suppressClick = true;
+            setTimeout(() => { suppressClick = false; }, 300);
+            if (performance.now() - lastT > 90) velocity = 0;
+            if (Math.abs(velocity) > 0.02) {
+                stopMomentum();
+                slider.classList.add('is-gliding');
+                momentumLast = 0;
+                momentumFrame = requestAnimationFrame(glide);
+            }
+        };
+
+        slider.addEventListener('pointerup', finishDrag);
+        slider.addEventListener('pointercancel', finishDrag);
+        slider.addEventListener('pointerleave', e => {
+            if (!dragging) finishDrag(e);
+        });
+
+        slider.addEventListener('wheel', e => {
+            if (e.ctrlKey) return;
+            const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            if (!raw) return;
+            const delta = e.deltaMode === 1 ? raw * 18 : raw;
+            const max = maxScroll();
+            if (max <= 0) return;
+            const base = wheelFrame ? wheelTarget : slider.scrollLeft;
+            if ((delta < 0 && base <= 0) || (delta > 0 && base >= max - 1)) return;
+            e.preventDefault();
+            stopMomentum();
+            velocity = 0;
+            slider.classList.add('is-gliding');
+            wheelTarget = clamp(base + delta * 1.15);
+            if (!wheelFrame) {
+                wheelLast = 0;
+                wheelFrame = requestAnimationFrame(settleWheel);
+            }
+        }, { passive: false });
+    });
 }
 
 function createMovieCard(movie, isSlider = false, opts = {}) {
     const mId = movie.kinopoiskId || movie.filmId;
-    const rating = movie.ratingKinopoisk || movie.ratingImdb || movie.rating || '—';
-    const year = movie.year || 'Н/Д';
+    const hasRating = movie.ratingKinopoisk || movie.ratingImdb || movie.rating;
+    const rating = hasRating || (opts.metaPending ? '…' : '—');
+    const year = movie.year || (opts.metaPending ? '…' : 'Н/Д');
+    const metaMissing = !movie.year || !hasRating;
     const name = esc(movie.nameRu || movie.nameOriginal || movie.nameEn || 'Без названия');
     const isFav = favIds.has(String(mId));
     const slim = slimMovie(movie);
     if (slim) movieRegistry.set(String(mId), slim);
 
-    const widthClass = isSlider ? 'w-36 sm:w-44 shrink-0 snap-start' : 'w-full';
+    const widthClass = isSlider ? 'w-36 sm:w-44 shrink-0' : 'w-full';
 
     return `
-    <div onclick="openMoviePlayer('${mId}')" data-mid="${mId}" class="${isSlider ? '' : 'grid-card '}${widthClass} group relative bg-m3-surfaceContainer p-2 sm:p-3 rounded-3xl border border-m3-outlineVariant/20 hover:border-m3-outlineVariant/50 shadow-md hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between h-full">
+    <div onclick="openMoviePlayer('${mId}')" data-mid="${mId}"${metaMissing ? ' data-meta-missing' : ''} class="${isSlider ? '' : 'grid-card '}${widthClass} group relative bg-m3-surfaceContainer p-2 sm:p-3 rounded-3xl border border-m3-outlineVariant/20 hover:border-m3-outlineVariant/50 shadow-md hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between h-full">
         <div class="relative aspect-[2/3] rounded-2xl overflow-hidden mb-3 bg-m3-surfaceContainerLowest">
             <img src="https://st.kp.yandex.net/images/film_big/${mId}.jpg" alt="${name}"
                  referrerpolicy="no-referrer" loading="lazy" decoding="async"
                  onerror="this.onerror=null; this.src='${fallbackPoster}';"
                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-            <div class="absolute top-2 right-2 bg-black/80 px-2 py-0.5 rounded-md text-[10px] font-bold text-amber-300 border border-white/10 shadow">
+            <div data-meta-rating class="absolute top-2 right-2 bg-black/80 px-2 py-0.5 rounded-md text-[10px] font-bold text-amber-300 border border-white/10 shadow">
                 ★ ${rating}
             </div>
             <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -821,7 +1056,7 @@ function createMovieCard(movie, isSlider = false, opts = {}) {
         <div class="flex-grow flex flex-col justify-end">
             <h3 class="font-bold text-xs sm:text-sm text-m3-onSurface line-clamp-2 group-hover:text-m3-primary transition-colors leading-tight">${name}</h3>
             <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-m3-outline mt-1.5">
-                <span>${year}</span>
+                <span data-meta-year>${year}</span>
             </div>
         </div>
     </div>
@@ -859,7 +1094,7 @@ function updateNavIndicator(tabName) {
 
     indicator.style.opacity = '1';
 
-    // ПК: подписи не анимируются, хватает обычного CSS-перехода
+
     if (window.innerWidth >= 640) {
         if (navAnimFrame) { cancelAnimationFrame(navAnimFrame); navAnimFrame = null; }
         indicator.style.transition = '';
@@ -868,14 +1103,14 @@ function updateNavIndicator(tabName) {
         return;
     }
 
-    // Телефон: подпись активной вкладки плавно раскрывается, а предыдущая сворачивается,
-    // поэтому плашку каждый кадр плавно подтягиваем к текущему положению активной кнопки
+
+
     const nav = activeBtn.closest('nav');
     indicator.style.transition = 'none';
 
     let curL = parseFloat(indicator.style.left) || 0;
     let curW = parseFloat(indicator.style.width) || 0;
-    if (curW === 0) { // первый показ — без анимации
+    if (curW === 0) {
         curL = activeBtn.offsetLeft;
         curW = activeBtn.offsetWidth;
     }
@@ -891,7 +1126,7 @@ function updateNavIndicator(tabName) {
         indicator.style.left = curL + 'px';
         indicator.style.width = curW + 'px';
 
-        // если меню шире экрана — плавно подкручиваем его к активной вкладке
+
         if (nav && nav.scrollWidth > nav.clientWidth) {
             const want = tl - (nav.clientWidth - tw) / 2;
             nav.scrollLeft += (want - nav.scrollLeft) * 0.2;
@@ -910,6 +1145,7 @@ function updateNavIndicator(tabName) {
 }
 
 function switchNavTab(tabName) {
+    stopSessionsPolling();
     stopPlayer();
     setRoute('#/' + tabName);
 
@@ -963,6 +1199,7 @@ function switchNavTab(tabName) {
         showMainView(profileView, direction);
         renderProfileView();
         if (authUser && !freshToken) loadSessions();
+        startSessionsPolling();
     } else if (tabName === 'collections') {
         showMainView(collectionsView, direction);
         renderCollections();
@@ -973,7 +1210,7 @@ function switchNavTab(tabName) {
     }
 }
 
-// ===== Запоминаем место в списке, откуда открыли фильм =====
+
 let savedListState = null;
 
 function visibleCardById(mid) {
@@ -982,7 +1219,7 @@ function visibleCardById(mid) {
 
 function saveListState(kpId) {
     const playerView = document.getElementById('player-view');
-    if (playerView && !playerView.classList.contains('hidden')) return; // уже в плеере — не затираем
+    if (playerView && !playerView.classList.contains('hidden')) return;
 
     const card = visibleCardById(kpId);
     const sliders = {};
@@ -1002,7 +1239,7 @@ function restoreListState() {
     if (!st || st.tab !== currentActiveTab) return;
     savedListState = null;
 
-    // горизонтальные слайдеры на главной
+
     Object.keys(st.sliders).forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -1011,7 +1248,7 @@ function restoreListState() {
         requestAnimationFrame(() => { el.style.scrollBehavior = ''; });
     });
 
-    // вертикальная позиция: ставим именно ту карточку на то же место экрана
+
     const apply = () => {
         let top = st.y;
         const card = visibleCardById(st.mid);
@@ -1019,11 +1256,11 @@ function restoreListState() {
         window.scrollTo({ top, behavior: 'instant' });
     };
     apply();
-    requestAnimationFrame(apply); // поправка, когда браузер досчитает размеры карточек
+    requestAnimationFrame(apply);
 }
 
 function showCatalogView() {
-    if (movieOpenedFromList && routeWritesEnabled) { // шаг назад в истории вернёт список и место в нём
+    if (movieOpenedFromList && routeWritesEnabled) {
         movieOpenedFromList = false;
         history.back();
         return;
@@ -1041,6 +1278,7 @@ async function loadHomeData() {
         const data = await res.json();
 
         if (data.items && data.items.length > 0) {
+            rememberPopular(data.items);
             slider.innerHTML = data.items.slice(0, 15).map(movie => createMovieCard(movie, true)).join('');
         }
     } catch (err) {
@@ -1048,11 +1286,11 @@ async function loadHomeData() {
     }
 }
 
-// ===== Лента «Популярное» =====
-// Сначала берём основную подборку Кинопоиска (TOP_POPULAR_ALL). У API она ограничена
-// по числу страниц, поэтому когда она заканчивается, лента продолжается
-// по годам (от нового к старому), внутри каждого года — по убыванию популярности.
-// Повторы отсеиваются, так что слотов можно открыть сколько угодно.
+
+
+
+
+
 const POPULAR_FIRST_YEAR = new Date().getFullYear();
 const POPULAR_LAST_YEAR = 1960;
 const POPULAR_SOURCES = [{ kind: 'collection' }];
@@ -1090,14 +1328,14 @@ function popularPageUrl(src, page) {
     return `${base}?order=NUM_VOTE&type=ALL&yearFrom=${src.year}&yearTo=${src.year}&page=${page}`;
 }
 
-// Собирает минимум minItems новых (не повторяющихся) фильмов
+
 async function fetchPopularBatch(minItems = 100) {
     const out = [];
 
     while (out.length < minItems && !popularExhausted()) {
         const src = POPULAR_SOURCES[popularSrc];
 
-        // Пока не знаем число страниц источника — берём одну, дальше пачками по 5
+
         let pagesToFetch = 1;
         if (popularTotalPages !== null) {
             pagesToFetch = Math.min(5, popularTotalPages - popularNextPage + 1);
@@ -1124,6 +1362,7 @@ async function fetchPopularBatch(minItems = 100) {
                 const id = movie.kinopoiskId || movie.filmId;
                 if (!id || popularSeen.has(id)) return;
                 popularSeen.add(id);
+                rememberPopular([movie]);
                 out.push(movie);
                 gotAny = true;
             });
@@ -1131,7 +1370,7 @@ async function fetchPopularBatch(minItems = 100) {
 
         popularNextPage += pagesToFetch;
 
-        // источник закончился (или вернул пустоту) — переходим к следующему
+
         if (popularTotalPages === null || popularNextPage > popularTotalPages || (!gotAny && results.every(d => !(d.items && d.items.length)))) {
             advancePopularSource();
         }
@@ -1222,8 +1461,8 @@ async function loadMorePopular() {
     }
 }
 
-// ================= ПРОФИЛИ, ИСТОРИЯ, ИЗБРАННОЕ =================
-// Адрес бэкенда: BACKEND_URL (вверху файла) → localStorage 'zib_api_base' → localhost:3000 при открытии файлом.
+
+
 const ZIB_API = (() => {
     const custom = localStorage.getItem('zib_api_base') || BACKEND_URL;
     if (custom) return custom.replace(/\/$/, '');
@@ -1231,12 +1470,15 @@ const ZIB_API = (() => {
 })();
 
 const HISTORY_LIMIT = 20;
-const movieRegistry = new Map();   // id -> краткие данные фильма (для избранного)
-localStorage.removeItem('zibToken'); // старый формат (до сеансов)
-let authToken = localStorage.getItem('zibSession') || null; // ключ текущего сеанса
+const movieRegistry = new Map();
+localStorage.removeItem('zibToken');
+let authToken = localStorage.getItem('zibSession') || null;
 let sessionsList = [];
 let sessionsCanManage = false;
-let sessionsState = 'idle'; // idle | loading | error
+let sessionsState = 'idle';
+let sessionsSig = '';
+let sessionsPollTimer = null;
+let sessionsReqSeq = 0;
 let authUser = null;
 let authHistory = [];
 let favorites = [];
@@ -1277,8 +1519,8 @@ async function apiFetch(path, { method = 'GET', body, token = authToken } = {}) 
         throw Object.assign(new Error('Сервер профилей недоступен. Проверьте, что бэкенд запущен.'), { status: 0 });
     }
     let data = {};
-    try { data = await res.json(); } catch { /* пустой ответ */ }
-    if (res.status === 401 && token && token === authToken) { // сеанс завершён на другом устройстве
+    try { data = await res.json(); } catch {   }
+    if (res.status === 401 && token && token === authToken) {
         clearSession();
         showToast('Сеанс завершён. Войдите снова.');
     }
@@ -1286,7 +1528,7 @@ async function apiFetch(path, { method = 'GET', body, token = authToken } = {}) 
     return data;
 }
 
-// ---------- уведомления ----------
+
 let toastTimer = null;
 function showToast(text, action) {
     let el = document.getElementById('zib-toast');
@@ -1314,10 +1556,10 @@ function showToast(text, action) {
     toastTimer = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%, 16px)'; el.style.pointerEvents = 'none'; }, 4000);
 }
 
-// ---------- состояние аккаунта ----------
+
 function saveAuthCache() {
     if (!authUser) return;
-    try { localStorage.setItem('zibCache', JSON.stringify({ user: authUser, history: authHistory, favorites })); } catch { /* переполнено */ }
+    try { localStorage.setItem('zibCache', JSON.stringify({ user: authUser, history: authHistory, favorites })); } catch {   }
 }
 
 function applyAccount(d) {
@@ -1336,18 +1578,21 @@ function applyAccount(d) {
 
 async function initAuth() {
     if (!authToken) return;
-    try { // мгновенно показываем сохранённые данные, пока ждём сервер
+    try {
         const cache = JSON.parse(localStorage.getItem('zibCache') || 'null');
         if (cache && cache.user) applyAccount(cache);
-    } catch { /* битый кэш */ }
+    } catch {   }
     try {
         applyAccount(await apiFetch('/api/me'));
-    } catch (e) { /* 401 обработан в apiFetch, при отсутствии сети остаёмся на кэше */ }
+    } catch (e) {   }
+    if (currentActiveTab === 'profile' && authUser && !freshToken) loadSessions();
 }
 
 function clearSession() {
     authToken = null; authUser = null; authHistory = []; favorites = []; favIds = new Set();
     freshToken = null; sessionsList = []; sessionsCanManage = false; tokenReveal = null;
+    sessionsSig = ''; sessionsReqSeq++;
+    stopSessionsPolling();
     localStorage.removeItem('zibSession');
     localStorage.removeItem('zibCache');
     renderHistory();
@@ -1357,7 +1602,7 @@ function clearSession() {
     if (currentActiveTab === 'collections') renderCollections();
 }
 
-// ---------- история просмотров ----------
+
 function getHistory() {
     return authUser ? authHistory : JSON.parse(localStorage.getItem('zibHistory') || '[]');
 }
@@ -1407,7 +1652,7 @@ function clearHistory() {
     renderHistory();
 }
 
-// Убрать один фильм из истории
+
 function removeFromHistory(id, btn) {
     id = String(id);
     if (!confirm('Убрать этот фильм из истории просмотров?')) return;
@@ -1434,7 +1679,7 @@ function removeFromHistory(id, btn) {
     setTimeout(finish, 260);
 }
 
-// ---------- избранное ----------
+
 function setFavIcon(btn, isFav, animate = false) {
     btn.classList.toggle('is-fav', isFav);
     const i = btn.querySelector('i');
@@ -1495,7 +1740,7 @@ function toggleFavorite(id) {
         ? apiFetch('/api/favorites/' + id, { method: 'DELETE' })
         : apiFetch('/api/favorites', { method: 'POST', body: { movie: movieRegistry.get(id) || { kinopoiskId: Number(id), nameRu: 'Фильм #' + id } } });
 
-    req.catch(e => { // не вышло — откатываем
+    req.catch(e => {
         favorites = snapshot;
         favIds = new Set(favorites.map(m => String(m.kinopoiskId)));
         updateFavUI(id);
@@ -1505,7 +1750,7 @@ function toggleFavorite(id) {
     });
 }
 
-// ---------- вкладка «Подборки» ----------
+
 function removeFromFavoritesGrid(id) {
     const grid = document.getElementById('favorites-grid');
     if (!grid) return;
@@ -1522,7 +1767,7 @@ function removeFromFavoritesGrid(id) {
     setTimeout(finish, 280);
 }
 
-function renderCollections() {
+function renderFavoritesTab() {
     const grid = document.getElementById('favorites-grid');
     const count = document.getElementById('favorites-count');
     if (!grid) return;
@@ -1544,10 +1789,11 @@ function renderCollections() {
         </div>`;
         return;
     }
-    grid.innerHTML = favorites.map(m => createMovieCard(m, false)).join('');
+    grid.innerHTML = favorites.map(m => createMovieCard(withMeta(m), false, { metaPending: true })).join('');
+    observeForMeta(grid);
 }
 
-// ---------- вкладка «Профиль» ----------
+
 function fmtDate(iso) {
     const d = new Date(iso);
     return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -1572,7 +1818,7 @@ function renderProfileView() {
     const err = m => (profileError && profileMode === m) ? `<p class="pf-error text-sm text-red-400">${esc(profileError)}</p>` : '';
     const busy = m => (profileBusy && profileMode === m) ? 'opacity-60 pointer-events-none' : '';
     const spin = m => (profileBusy && profileMode === m) ? zibLoader('1.1em', 'zib-loader-inline') : '';
-    // 1) только что создан аккаунт — показываем токен
+
     if (kind === 'fresh') {
         box.innerHTML = `<div class="${card} ${enter} space-y-5 text-center">
             <div class="w-16 h-16 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer mx-auto flex items-center justify-center text-2xl"><i class="fa-solid fa-key"></i></div>
@@ -1587,7 +1833,7 @@ function renderProfileView() {
         return;
     }
 
-    // 2) вошли в аккаунт
+
     if (kind === 'account') {
         const hist = getHistory().length;
         const meta = [fmtDate(authUser.createdAt) && 'Создан ' + fmtDate(authUser.createdAt), authUser.createdOn].filter(Boolean).join(' · ');
@@ -1624,17 +1870,20 @@ function renderProfileView() {
         return;
     }
 
-    // 3) гость: создать аккаунт / войти (обе формы в DOM, переключаются анимацией)
+
     box.innerHTML = `<div id="profile-guest" data-mode="${profileMode}" class="${card} ${enter} space-y-6">
         <div class="text-center space-y-3">
             <div class="w-16 h-16 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer mx-auto flex items-center justify-center text-2xl"><i class="fa-solid fa-user"></i></div>
             <h2 class="text-2xl font-bold text-m3-onSurface">Профиль</h2>
             <p class="text-sm text-m3-secondary">Аккаунт сохраняет историю просмотров и избранное и открывает их на любом устройстве.</p>
         </div>
-        <div class="relative flex p-1 rounded-full bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
-            <div class="pf-seg-pill absolute top-1 bottom-1 left-1 rounded-full bg-m3-primaryContainer shadow-sm" style="width: calc(50% - 4px)"></div>
-            <button onclick="setProfileMode('create')" class="pf-seg-btn pf-seg-create relative z-10 flex-1 py-2.5 rounded-full text-sm cursor-pointer">Создать аккаунт</button>
-            <button onclick="setProfileMode('login')" class="pf-seg-btn pf-seg-login relative z-10 flex-1 py-2.5 rounded-full text-sm cursor-pointer">Войти</button>
+        <div id="profile-tabs" class="collections-tab-group" role="tablist" aria-label="Создать аккаунт или войти">
+            <button type="button" role="tab" data-profile-tab="create" aria-selected="${profileMode === 'create'}" onclick="setProfileMode('create')" class="collections-tab">
+                <span class="collections-tab-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span><span>Создать аккаунт</span>
+            </button>
+            <button type="button" role="tab" data-profile-tab="login" aria-selected="${profileMode === 'login'}" onclick="setProfileMode('login')" class="collections-tab">
+                <span class="collections-tab-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span><span>Войти</span>
+            </button>
         </div>
         <div class="grid">
             <div class="pf-panel pf-panel-create space-y-3">
@@ -1654,9 +1903,9 @@ function renderProfileView() {
     </div>`;
 }
 
-// ---------- копирование ----------
+
 async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); return true; } catch { /* нет доступа к буферу (например, http) */ }
+    try { await navigator.clipboard.writeText(text); return true; } catch {   }
     try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -1680,7 +1929,7 @@ async function toggleTokenReveal() {
     try {
         tokenReveal = await fetchAccountToken();
         clearTimeout(tokenRevealTimer);
-        tokenRevealTimer = setTimeout(() => { tokenReveal = null; if (currentActiveTab === 'profile') renderProfileView(); }, 30000); // автоскрытие
+        tokenRevealTimer = setTimeout(() => { tokenReveal = null; if (currentActiveTab === 'profile') renderProfileView(); }, 30000);
         renderProfileView();
     } catch (e) { showToast(e.message); }
 }
@@ -1692,7 +1941,7 @@ async function copyProfileToken() {
     } catch (e) { showToast(e.message); }
 }
 
-// ---------- сеансы ----------
+
 function fmtAgo(iso) {
     const t = Date.parse(iso);
     if (!t) return '';
@@ -1752,18 +2001,39 @@ function renderSessionsBlock() {
     </div>`;
 }
 
-async function loadSessions() {
+async function loadSessions({ silent = false } = {}) {
     if (!authUser) return;
-    sessionsState = 'loading';
+    const seq = ++sessionsReqSeq;
+    if (!silent || !sessionsList.length) sessionsState = 'loading';
     try {
         const data = await apiFetch('/api/sessions');
+        if (seq !== sessionsReqSeq) return;
         sessionsList = data.sessions || [];
         sessionsCanManage = !!data.canManage;
         sessionsState = 'idle';
     } catch (e) {
-        if (e.status === 0 && sessionsList.length) sessionsState = 'idle'; else sessionsState = 'error';
+        if (seq !== sessionsReqSeq) return;
+        sessionsState = sessionsList.length ? 'idle' : 'error';
     }
-    if (currentActiveTab === 'profile' && !freshToken) renderProfileView();
+    const sig = JSON.stringify([sessionsState, sessionsCanManage, sessionsList]);
+    if (sig !== sessionsSig) {
+        sessionsSig = sig;
+        if (currentActiveTab === 'profile' && !freshToken) renderProfileView();
+    }
+}
+
+function startSessionsPolling() {
+    stopSessionsPolling();
+    sessionsPollTimer = setInterval(() => {
+        if (currentActiveTab !== 'profile' || !authUser || freshToken) return;
+        if (document.visibilityState !== 'visible') return;
+        loadSessions({ silent: true });
+    }, 3000);
+}
+
+function stopSessionsPolling() {
+    if (sessionsPollTimer) clearInterval(sessionsPollTimer);
+    sessionsPollTimer = null;
 }
 
 async function deleteSession(id, btn) {
@@ -1771,7 +2041,7 @@ async function deleteSession(id, btn) {
     try {
         await apiFetch('/api/sessions/' + id, { method: 'DELETE' });
         const row = btn && btn.closest('[data-session]');
-        if (row) { // плавно «схлопываем» строку
+        if (row) {
             row.style.maxHeight = row.offsetHeight + 'px';
             void row.offsetWidth;
             row.classList.add('pf-leave');
@@ -1791,9 +2061,15 @@ async function deleteOtherSessions() {
     loadSessions();
 }
 
-// если сеанс завершили на другом устройстве — узнаем, когда вкладка снова станет активной
+
 document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && authToken) apiFetch('/api/me').catch(() => {});
+    if (document.visibilityState !== 'visible' || !authToken) return;
+    apiFetch('/api/me').catch(() => {});
+    if (currentActiveTab === 'profile' && authUser && !freshToken) loadSessions({ silent: true });
+});
+
+window.addEventListener('focus', () => {
+    if (currentActiveTab === 'profile' && authUser && !freshToken) loadSessions({ silent: true });
 });
 
 function setProfileMode(mode) {
@@ -1801,9 +2077,12 @@ function setProfileMode(mode) {
     profileMode = mode;
     profileError = '';
     const root = document.getElementById('profile-guest');
-    if (root) { // меняем на месте, чтобы сработала анимация
+    if (root) {
         root.dataset.mode = mode;
         root.querySelectorAll('.pf-error').forEach(e => e.remove());
+        root.querySelectorAll('[data-profile-tab]').forEach(btn => {
+            btn.setAttribute('aria-selected', String(btn.dataset.profileTab === mode));
+        });
     } else renderProfileView();
 }
 
@@ -1855,7 +2134,7 @@ async function profileLogin() {
 async function profileLogout() {
     if (sessionsList.length <= 1 && !confirm('Это ваш единственный сеанс. Если выйти, аккаунт будет удалён вместе с историей и избранным, так как не останется ни одного сеанса. Продолжить?')) return;
     let deleted = false;
-    try { deleted = !!(await apiFetch('/api/logout', { method: 'POST' })).accountDeleted; } catch { /* сеанс и так недействителен */ }
+    try { deleted = !!(await apiFetch('/api/logout', { method: 'POST' })).accountDeleted; } catch {   }
     clearSession();
     profileMode = 'login';
     renderProfileView();
@@ -1877,17 +2156,314 @@ function scrollSlider(sliderId, direction) {
     }
 }
 
+
+
+
+
+
+
+
+const SEARCH_MIN_SCORE = 0.5;
+const SEARCH_LOCAL_MIN_SCORE = 0.62;
+const SEARCH_STRONG_SCORE = 0.85;
+const SEARCH_LIVE_REQUESTS = 3;
+const SEARCH_FULL_REQUESTS = 5;
+const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+const SEARCH_FALLBACK_COUNT = 5;
+
+const popularPool = [];
+const popularPoolIds = new Set();
+const searchCache = new Map();
+const searchInflight = new Map();
+let searchSeq = 0;
+let directSearchSeq = 0;
+let popularFallbackLoad = null;
+
+function rememberPopular(movies) {
+    for (const movie of movies || []) {
+        const id = movieIdOf(movie);
+        if (!id || popularPoolIds.has(id) || popularPool.length >= 400) continue;
+        popularPoolIds.add(id);
+        popularPool.push(movie);
+    }
+}
+
+const movieIdOf = movie => String((movie && (movie.kinopoiskId || movie.filmId)) || '');
+
+
+function normalizeQuery(text) {
+    return String(text || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+}
+
+
+function levenshtein(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        }
+        prev = cur;
+    }
+    return prev[b.length];
+}
+
+
+function similarity(a, b) {
+    const longest = Math.max(a.length, b.length);
+    return longest ? 1 - levenshtein(a, b) / longest : 1;
+}
+
+
+function wordSimilarity(queryWord, titleWord) {
+    if (queryWord.length >= 3 && titleWord.startsWith(queryWord)) return 0.95;
+    let score = similarity(queryWord, titleWord);
+    if (queryWord.length >= 4 && titleWord.length > queryWord.length) {
+
+        score = Math.max(score, similarity(queryWord, titleWord.slice(0, queryWord.length)) * 0.9);
+    }
+    return score;
+}
+
+function titleScore(queryNorm, queryWords, title) {
+    const t = normalizeQuery(title);
+    if (!t) return 0;
+    const titleWords = t.split(' ');
+
+
+    let phrase = similarity(queryNorm, t);
+    if (t.startsWith(queryNorm)) phrase = Math.max(phrase, 0.97);
+    else if (t.length > queryNorm.length) phrase = Math.max(phrase, similarity(queryNorm, t.slice(0, queryNorm.length)) * 0.92);
+
+
+    let sum = 0, weight = 0;
+    for (const qw of queryWords) {
+        let best = 0;
+        for (const tw of titleWords) best = Math.max(best, wordSimilarity(qw, tw));
+        sum += best * qw.length;
+        weight += qw.length;
+    }
+    const words = weight ? sum / weight : 0;
+
+    const score = words * 0.65 + phrase * 0.35;
+    return t === queryNorm ? Math.min(1, score + 0.05) : score;
+}
+
+
+function movieScore(movie, queryNorm, queryWords) {
+    if (!queryNorm) return 0;
+    let best = 0;
+    for (const title of [movie.nameRu, movie.nameEn, movie.nameOriginal]) {
+        if (title) best = Math.max(best, titleScore(queryNorm, queryWords, title));
+    }
+    if (best === 0) return 0;
+
+
+    const votes = Number(movie.ratingVoteCount) || 0;
+    const rating = parseFloat(movie.ratingKinopoisk ?? movie.rating) || 0;
+    const bonus = votes ? Math.log10(1 + votes) / 6 * 0.08 : rating / 10 * 0.03;
+    return best + bonus;
+}
+
+function rankFilms(films, queryNorm, queryWords, minScore) {
+    return films
+        .map(film => ({ film, score: movieScore(film, queryNorm, queryWords) }))
+        .filter(item => item.score >= minScore)
+        .sort((a, b) => b.score - a.score);
+}
+
+
+function buildSearchVariants(raw) {
+    const norm = normalizeQuery(raw);
+    const words = norm.split(' ').filter(Boolean);
+    const variants = [];
+    const add = text => {
+        text = text.trim();
+        if (text.length >= 2 && !variants.includes(text)) variants.push(text);
+    };
+
+    add(raw.trim());
+    add(norm);
+
+    const longestFirst = [...words].sort((a, b) => b.length - a.length);
+    if (words.length > 1) {
+        add(words.slice(0, -1).join(' '));
+        longestFirst.slice(0, 2).forEach(add);
+    }
+
+    const main = longestFirst[0];
+    if (main) {
+
+        let doubled = 0;
+        for (const letter of 'лнстрм') {
+            const at = main.indexOf(letter);
+            if (at !== -1 && main[at + 1] !== letter && main[at - 1] !== letter && doubled < 2) {
+                add(main.slice(0, at + 1) + letter + main.slice(at + 1));
+                doubled++;
+            }
+        }
+        if (main.length >= 6) add(main.slice(0, -2));
+    }
+    return variants;
+}
+
+async function fetchSearchPage(keyword) {
+    const res = await fetch(`https://kinopoiskapiunofficial.tech/api/v2.1/films/search-by-keyword?keyword=${encodeURIComponent(keyword)}&page=1`, { headers: API_HEADERS });
+    if (!res.ok) throw new Error('Search failed');
+    const data = await res.json();
+    return data.films || [];
+}
+
+
+function localSearchPool() {
+    const all = new Map();
+    const add = movie => {
+        const id = movieIdOf(movie);
+        if (id && !all.has(id)) all.set(id, movie);
+    };
+    popularPool.forEach(add);
+    movieRegistry.forEach(add);
+    getHistory().forEach(add);
+    favorites.forEach(add);
+    return [...all.values()];
+}
+
+
+
+async function searchFilms(query, maxRequests = SEARCH_FULL_REQUESTS) {
+    const queryNorm = normalizeQuery(query);
+    const cached = searchCache.get(queryNorm);
+    if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS && (cached.result.strong || cached.budget >= maxRequests)) {
+        return cached.result;
+    }
+
+    const key = queryNorm + '|' + maxRequests;
+    if (searchInflight.has(key)) return searchInflight.get(key);
+
+    const job = runSearch(query, queryNorm, maxRequests).then(result => {
+        searchCache.set(queryNorm, { at: Date.now(), budget: maxRequests, result });
+        if (searchCache.size > 60) searchCache.delete(searchCache.keys().next().value);
+        return result;
+    }).finally(() => searchInflight.delete(key));
+
+    searchInflight.set(key, job);
+    return job;
+}
+
+async function runSearch(query, queryNorm, maxRequests) {
+    const queryWords = queryNorm.split(' ').filter(Boolean);
+    const variants = buildSearchVariants(query).slice(0, maxRequests);
+    const found = new Map();
+    let answered = 0;
+    let typedFound = 0;
+
+
+    const batches = [variants.slice(0, 1)];
+    for (let i = 1; i < variants.length; i += 2) batches.push(variants.slice(i, i + 2));
+
+    for (let b = 0; b < batches.length; b++) {
+        const results = await Promise.allSettled(batches[b].map(fetchSearchPage));
+        for (const r of results) {
+            if (r.status !== 'fulfilled') continue;
+            answered++;
+            for (const film of r.value) {
+                const id = movieIdOf(film);
+                if (id && !found.has(id)) found.set(id, film);
+            }
+        }
+        if (b === 0) typedFound = found.size;
+
+        const ranked = rankFilms([...found.values()], queryNorm, queryWords, SEARCH_MIN_SCORE);
+        if (ranked.length && ranked[0].score >= SEARCH_STRONG_SCORE) break;
+    }
+
+
+    const apiRanked = rankFilms([...found.values()], queryNorm, queryWords, SEARCH_MIN_SCORE);
+    const localRanked = rankFilms(localSearchPool(), queryNorm, queryWords, SEARCH_LOCAL_MIN_SCORE);
+
+    if (!apiRanked.length && !localRanked.length && answered === 0) throw new Error('Search failed');
+
+    const merged = new Map();
+    for (const item of [...apiRanked, ...localRanked]) {
+        const id = movieIdOf(item.film);
+        if (!merged.has(id) || merged.get(id).score < item.score) merged.set(id, item);
+    }
+    const top = [...merged.values()].sort((a, b) => b.score - a.score).slice(0, 20);
+
+    return {
+        films: top.map(item => item.film),
+        strong: top.length > 0 && top[0].score >= SEARCH_STRONG_SCORE,
+        fuzzy: top.length > 0 && (typedFound === 0 || top[0].score < 0.9)
+    };
+}
+
+
+async function getPopularFallback(query) {
+    if (!popularPool.length) {
+        if (!popularFallbackLoad) {
+            popularFallbackLoad = fetch('https://kinopoiskapiunofficial.tech/api/v2.2/films/collections?type=TOP_POPULAR_ALL&page=1', { headers: API_HEADERS })
+                .then(res => res.json())
+                .then(data => rememberPopular(data.items))
+                .catch(() => {})
+                .finally(() => { popularFallbackLoad = null; });
+        }
+        await popularFallbackLoad;
+    }
+
+    const queryNorm = normalizeQuery(query);
+    const queryWords = queryNorm.split(' ').filter(Boolean);
+    const close = rankFilms(popularPool, queryNorm, queryWords, 0.35).map(item => item.film);
+    const rest = popularPool.filter(movie => !close.includes(movie));
+    return [...close, ...rest].slice(0, SEARCH_FALLBACK_COUNT);
+}
+
+
+function suggestionNote(text) {
+    return `<div class="text-[11px] text-m3-outline px-3 pt-2 pb-1">${esc(text)}</div>`;
+}
+
+function suggestionRow(film) {
+    const id = movieIdOf(film);
+    const name = esc(film.nameRu || film.nameEn || film.nameOriginal || 'Неизвестно');
+    const year = esc(film.year || '');
+    const rating = parseFloat(film.ratingKinopoisk ?? film.rating);
+    const ratingHtml = rating ? `<span class="text-amber-300 font-bold px-1 rounded bg-amber-400/10">★ ${rating}</span>` : '';
+    const poster = film.posterUrlPreview || film.posterUrl || `https://st.kp.yandex.net/images/film_big/${id}.jpg`;
+
+    return `
+        <button onclick="openMoviePlayer('${id}')" class="w-full text-left p-2 hover:bg-m3-surfaceContainerHighest transition-colors flex items-center gap-3 rounded-xl animate-fade-in-down cursor-pointer">
+            <img src="${esc(poster)}" class="w-10 h-14 object-cover rounded bg-m3-surfaceContainerLowest" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='${fallbackPoster}'">
+            <div class="flex-grow min-w-0">
+                <div class="text-xs sm:text-sm font-bold text-m3-onSurface truncate">${name}</div>
+                <div class="text-[10px] text-m3-outline flex items-center gap-2 mt-0.5">
+                    <span>${year}</span> ${ratingHtml}
+                </div>
+            </div>
+        </button>
+    `;
+}
+
 function handleLiveSearch(query) {
     query = query.trim();
     const container = document.getElementById('suggestions-container');
-    const icon = document.getElementById('search-btn-icon');
+    const seq = ++searchSeq;
 
     if (!query) {
+        clearTimeout(searchDebounceTimer);
+        setSearchBusy(false);
         container.innerHTML = '<div class="text-xs text-m3-outline p-3 text-center">Начните вводить название...</div>';
         return;
     }
 
-    icon.className = 'fa-solid fa-spinner fa-spin';
+    setSearchBusy(true);
 
     clearTimeout(searchDebounceTimer);
     searchDebounceTimer = setTimeout(async () => {
@@ -1905,40 +2481,38 @@ function handleLiveSearch(query) {
                 return;
             }
 
-            const res = await fetch(`https://kinopoiskapiunofficial.tech/api/v2.1/films/search-by-keyword?keyword=${encodeURIComponent(query)}&page=1`, { headers: API_HEADERS });
-            if (!res.ok) throw new Error('Search failed');
-            const data = await res.json();
+            if (normalizeQuery(query).length < 2) {
+                container.innerHTML = '<div class="text-xs text-m3-outline p-3 text-center">Введите ещё пару букв...</div>';
+                return;
+            }
 
-            if (data.films && data.films.length > 0) {
-                const topResults = data.films.slice(0, 5);
-                container.innerHTML = topResults.map((film, index) => {
-                    const name = film.nameRu || film.nameEn || 'Неизвестно';
-                    const year = film.year || '';
-                    const rating = film.rating ? `<span class="text-amber-300 font-bold px-1 rounded bg-amber-400/10">★ ${film.rating}</span>` : '';
+            const result = await searchFilms(query, SEARCH_LIVE_REQUESTS);
+            if (seq !== searchSeq) return;
 
-                    return `
-                        <button onclick="openMoviePlayer('${film.filmId}')" class="w-full text-left p-2 hover:bg-m3-surfaceContainerHighest transition-colors flex items-center gap-3 rounded-xl animate-fade-in-down cursor-pointer" style="animation-delay: ${index * 50}ms">
-                            <img src="${film.posterUrlPreview || film.posterUrl}" class="w-10 h-14 object-cover rounded bg-m3-surfaceContainerLowest" referrerpolicy="no-referrer" onerror="this.src='${fallbackPoster}'">
-                            <div class="flex-grow min-w-0">
-                                <div class="text-xs sm:text-sm font-bold text-m3-onSurface truncate">${name}</div>
-                                <div class="text-[10px] text-m3-outline flex items-center gap-2 mt-0.5">
-                                    <span>${year}</span> ${rating}
-                                </div>
-                            </div>
-                        </button>
-                    `;
-                }).join('');
+            if (result.films.length > 0) {
+                const note = result.fuzzy ? suggestionNote('Возможно, вы искали:') : '';
+                container.innerHTML = note + result.films.slice(0, 5).map(suggestionRow).join('');
+                return;
+            }
+
+            const popular = await getPopularFallback(query);
+            if (seq !== searchSeq) return;
+
+            if (popular.length > 0) {
+                container.innerHTML = suggestionNote('Ничего не нашли. Возможно, вам понравится из популярного:') + popular.map(suggestionRow).join('');
             } else {
                 container.innerHTML = '<div class="text-xs text-m3-outline p-3 text-center">Ничего не найдено</div>';
             }
         } catch (err) {
+            if (seq !== searchSeq) return;
             console.error('Search API error:', err);
             container.innerHTML = '<div class="text-xs text-red-400 p-3 text-center">Ошибка сети.</div>';
         } finally {
-            icon.className = 'fa-solid fa-arrow-right';
+            if (seq === searchSeq) setSearchBusy(false);
         }
     }, 500);
 }
+
 
 async function executeDirectSearch() {
     const query = document.getElementById('search-input').value.trim();
@@ -1959,34 +2533,477 @@ async function executeDirectSearch() {
 
     switchNavTab('search');
 
+    const seq = ++directSearchSeq;
     document.getElementById('search-query-label').innerText = query;
     const grid = document.getElementById('search-grid-container');
     const countLabel = document.getElementById('search-results-count');
 
-  grid.innerHTML = `<div class="col-span-full text-center py-10">${zibLoader('2.75rem')}<span class="ml-3 text-m3-outline text-sm block mt-2">Поиск по запросу «${query}»...</span></div>`;
-  countLabel.innerText = 'Поиск...';
+    grid.innerHTML = `<div class="col-span-full text-center py-10">${zibLoader('2.75rem')}<span class="ml-3 text-m3-outline text-sm block mt-2">Поиск по запросу «${esc(query)}»...</span></div>`;
+    countLabel.innerText = 'Поиск...';
 
     try {
-        const res = await fetch(`https://kinopoiskapiunofficial.tech/api/v2.1/films/search-by-keyword?keyword=${encodeURIComponent(query)}&page=1`, { headers: API_HEADERS });
-        if (!res.ok) throw new Error('Search failed');
-        const data = await res.json();
+        const result = await searchFilms(query, SEARCH_FULL_REQUESTS);
+        if (seq !== directSearchSeq) return;
 
-        if (data.films && data.films.length > 0) {
-            grid.innerHTML = data.films.map(movie => createMovieCard(movie, false)).join('');
-            countLabel.innerText = `Найдено: ${data.films.length}`;
-        } else {
-            grid.innerHTML = `<div class="col-span-full text-center py-12 text-m3-outline text-sm"><i class="fa-solid fa-magnifying-glass text-3xl mb-3 block"></i>По запросу «${query}» ничего не найдено.</div>`;
-            countLabel.innerText = '0 результатов';
+        if (result.films.length > 0) {
+            const note = result.fuzzy
+                ? `<div class="col-span-full text-sm text-m3-secondary">Точных совпадений нет, показано похожее на «${esc(query)}».</div>`
+                : '';
+            grid.innerHTML = note + result.films.map(movie => createMovieCard(movie, false)).join('');
+            countLabel.innerText = `Найдено: ${result.films.length}`;
+            return;
         }
+
+        const popular = await getPopularFallback(query);
+        if (seq !== directSearchSeq) return;
+
+        const notFound = `<div class="col-span-full text-center py-12 text-m3-outline text-sm"><i class="fa-solid fa-magnifying-glass text-3xl mb-3 block"></i>По запросу «${esc(query)}» ничего не найдено.</div>`;
+        const suggest = popular.length > 0
+            ? `<div class="col-span-full text-sm text-m3-secondary">Возможно, вам понравится из популярного:</div>` + popular.map(movie => createMovieCard(movie, false)).join('')
+            : '';
+        grid.innerHTML = notFound + suggest;
+        countLabel.innerText = '0 результатов';
     } catch (err) {
+        if (seq !== directSearchSeq) return;
         console.error('Search error:', err);
         grid.innerHTML = `<div class="col-span-full text-center py-10 text-red-400 text-sm">Ошибка при загрузке результатов поиска.</div>`;
         countLabel.innerText = 'Ошибка';
     }
 }
 
+
+
+
+
+const RECOMMEND_SOURCES = 12;
+const RECOMMEND_SHOW = 20;
+const RECOMMEND_MAX = 60;
+const RELATED_SHOW = 10;
+const SIMILARS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SIMILARS_STORED_MAX = 40;
+
+const similarsCache = new Map();
+const similarsInflight = new Map();
+const sequelsCache = new Map();
+let collectionsTab = localStorage.getItem('zibCollectionsTab') === 'favorites' ? 'favorites' : 'recommendations';
+let recommendState = { sig: '', html: '' };
+let recommendSeq = 0;
+
+
+try {
+    const stored = JSON.parse(localStorage.getItem('zibSimilars') || '{}');
+    for (const [id, entry] of Object.entries(stored)) {
+        if (entry && Date.now() - entry.at < SIMILARS_TTL_MS) similarsCache.set(id, entry);
+    }
+} catch {   }
+
+function saveSimilarsStore() {
+    const newest = [...similarsCache.entries()].sort((a, b) => b[1].at - a[1].at).slice(0, SIMILARS_STORED_MAX);
+    try { localStorage.setItem('zibSimilars', JSON.stringify(Object.fromEntries(newest))); } catch {   }
+}
+
+
+function normalizeRelated(item) {
+    return {
+        kinopoiskId: item.filmId || item.kinopoiskId,
+        nameRu: item.nameRu || '',
+        nameOriginal: item.nameOriginal || item.nameEn || '',
+        posterUrlPreview: item.posterUrlPreview || '',
+        relationType: item.relationType || ''
+    };
+}
+
+async function getSimilars(id) {
+    id = String(id);
+    const cached = similarsCache.get(id);
+    if (cached && Date.now() - cached.at < SIMILARS_TTL_MS) return cached.items;
+    if (similarsInflight.has(id)) return similarsInflight.get(id);
+
+    const job = (async () => {
+        const res = await fetch(`https://kinopoiskapiunofficial.tech/api/v2.2/films/${id}/similars`, { headers: API_HEADERS });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const items = (data.items || []).map(normalizeRelated).filter(m => m.kinopoiskId && String(m.kinopoiskId) !== id);
+        similarsCache.set(id, { at: Date.now(), items });
+        saveSimilarsStore();
+        return items;
+    })().finally(() => similarsInflight.delete(id));
+
+    similarsInflight.set(id, job);
+    return job;
+}
+
+async function getSequels(id) {
+    id = String(id);
+    if (sequelsCache.has(id)) return sequelsCache.get(id);
+    const res = await fetch(`https://kinopoiskapiunofficial.tech/api/v2.1/films/${id}/sequels_and_prequels`, { headers: API_HEADERS });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const list = (Array.isArray(data) ? data : data.items || []).map(normalizeRelated).filter(m => m.kinopoiskId && String(m.kinopoiskId) !== id);
+    sequelsCache.set(id, list);
+    return list;
+}
+
+
+async function mapLimit(items, limit, fn) {
+    const results = new Array(items.length);
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length) {
+            const i = next++;
+            results[i] = await fn(items[i], i);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    return results;
+}
+
+
+
+
+const META_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const META_STORED_MAX = 400;
+const META_CONCURRENCY = 3;
+const META_PAUSE_MS = 5 * 60 * 1000;
+
+const movieMeta = new Map();
+const metaInflight = new Map();
+let metaPausedUntil = 0;
+let metaSaveTimer = null;
+let metaObserver = null;
+
+try {
+    const stored = JSON.parse(localStorage.getItem('zibMovieMeta') || '{}');
+    for (const [id, entry] of Object.entries(stored)) {
+        if (entry && Date.now() - entry.at < META_TTL_MS) movieMeta.set(id, entry);
+    }
+} catch {   }
+
+function saveMetaStore() {
+    clearTimeout(metaSaveTimer);
+    metaSaveTimer = setTimeout(() => {
+        const newest = [...movieMeta.entries()].sort((a, b) => b[1].at - a[1].at).slice(0, META_STORED_MAX);
+        try { localStorage.setItem('zibMovieMeta', JSON.stringify(Object.fromEntries(newest))); } catch {   }
+    }, 500);
+}
+
+
+function withMeta(movie) {
+    const meta = movieMeta.get(movieIdOf(movie));
+    if (!meta) return movie;
+    return { ...movie, year: movie.year || meta.year, ratingKinopoisk: movie.ratingKinopoisk || meta.rating || undefined };
+}
+
+async function fetchMovieMeta(id) {
+    id = String(id);
+    const cached = movieMeta.get(id);
+    if (cached) return cached;
+    if (metaInflight.has(id)) return metaInflight.get(id);
+    if (Date.now() < metaPausedUntil) throw new Error('paused');
+
+    const job = (async () => {
+        const res = await fetch(`https://kinopoiskapiunofficial.tech/api/v2.2/films/${id}`, { headers: API_HEADERS });
+        if (res.status === 402 || res.status === 429) {
+            metaPausedUntil = Date.now() + META_PAUSE_MS;
+            throw new Error('limit');
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const meta = { at: Date.now(), year: data.year || '', rating: Number(data.ratingKinopoisk ?? data.ratingImdb) || null };
+        movieMeta.set(id, meta);
+        saveMetaStore();
+
+
+        const known = movieRegistry.get(id);
+        if (known) {
+            if (meta.year && !known.year) known.year = meta.year;
+            if (meta.rating && !known.ratingKinopoisk) known.ratingKinopoisk = meta.rating;
+        }
+        return meta;
+    })().finally(() => metaInflight.delete(id));
+
+    metaInflight.set(id, job);
+    return job;
+}
+
+
+function applyMetaToCards(id, meta) {
+    document.querySelectorAll(`[data-mid="${id}"]`).forEach(card => {
+        const yearEl = card.querySelector('[data-meta-year]');
+        const ratingEl = card.querySelector('[data-meta-rating]');
+        if (yearEl) yearEl.textContent = (meta && meta.year) || 'Н/Д';
+        if (ratingEl) ratingEl.textContent = '★ ' + ((meta && meta.rating) || '—');
+        if (meta) card.removeAttribute('data-meta-missing');
+    });
+}
+
+async function enrichMovies(ids) {
+    await mapLimit([...new Set(ids)], META_CONCURRENCY, async id => {
+        try { applyMetaToCards(id, await fetchMovieMeta(id)); }
+        catch { applyMetaToCards(id, null); }
+    });
+}
+
+
+function observeForMeta(root) {
+    const cards = [...root.querySelectorAll('[data-mid][data-meta-missing]')];
+    if (!cards.length) return;
+
+    if (!('IntersectionObserver' in window)) {
+        enrichMovies(cards.map(card => card.dataset.mid));
+        return;
+    }
+    if (!metaObserver) {
+        metaObserver = new IntersectionObserver(entries => {
+            const ids = [];
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                metaObserver.unobserve(entry.target);
+                ids.push(entry.target.dataset.mid);
+            }
+            if (ids.length) enrichMovies(ids);
+        }, { rootMargin: '300px' });
+    }
+    cards.forEach(card => metaObserver.observe(card));
+}
+
+
+function sectionHeading(icon, text) {
+    return `<h3 class="text-lg font-bold text-m3-onSurface flex items-center gap-3">
+        <span class="w-9 h-9 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center shadow-sm"><i class="${icon} text-sm"></i></span>${text}
+    </h3>`;
+}
+
+
+function movieGrid(movies, limit, caption) {
+    const cells = movies.map((movie, i) => `
+        <div class="min-w-0${i >= limit ? ' hidden' : ''}"${i >= limit ? ' data-more' : ''}>
+            ${createMovieCard(withMeta(movie), false, { metaPending: true })}
+            ${caption ? `<div class="text-[10px] text-m3-outline mt-1.5 px-1 truncate">${esc(caption(movie))}</div>` : ''}
+        </div>`).join('');
+    const more = movies.length > limit
+        ? `<button onclick="revealMore(this)" class="mx-auto block px-5 py-2 rounded-full bg-m3-surfaceContainerHigh hover:bg-m3-surfaceContainerHighest text-m3-onSurface text-xs font-bold border border-m3-outlineVariant/40 cursor-pointer">Показать все (${movies.length})</button>`
+        : '';
+    return `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 lg:gap-5">${cells}</div>${more ? `<div class="pt-4">${more}</div>` : ''}`;
+}
+
+function revealMore(btn) {
+    const section = btn.closest('[data-reveal-root]') || btn.parentElement.parentElement;
+    section.querySelectorAll('[data-more]').forEach(el => el.classList.remove('hidden'));
+    btn.parentElement.remove();
+}
+
+
+const RELATION_GROUPS = [['SEQUEL', 'Продолжения'], ['PREQUEL', 'Предыстории'], ['REMAKE', 'Ремейки']];
+
+function relatedBox() {
+    let box = document.getElementById('player-related');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'player-related';
+        box.className = 'space-y-8 pt-4';
+        document.getElementById('player-view').appendChild(box);
+    }
+    return box;
+}
+
+async function loadRelatedMovies(kpId) {
+    kpId = String(kpId);
+    const box = relatedBox();
+    box.innerHTML = '';
+
+    const [sequelsResult, similarsResult] = await Promise.allSettled([getSequels(kpId), getSimilars(kpId)]);
+    if (String(activeMovieId) !== kpId) return;
+
+    let html = '';
+
+    const sequels = sequelsResult.status === 'fulfilled' ? sequelsResult.value : [];
+    if (sequels.length) {
+        const groups = RELATION_GROUPS.map(([type, label]) => [label, sequels.filter(m => m.relationType === type)]);
+        const known = RELATION_GROUPS.map(([type]) => type);
+        groups.push(['Связанные фильмы', sequels.filter(m => !known.includes(m.relationType))]);
+
+        const body = groups.filter(([, list]) => list.length).map(([label, list]) => `
+            <div class="space-y-3">
+                <div class="text-xs font-bold text-m3-outline uppercase tracking-wider">${label}</div>
+                ${movieGrid(list, RELATED_SHOW)}
+            </div>`).join('');
+        html += `<section data-reveal-root class="space-y-4 animate-fade-in-down">${sectionHeading('fa-solid fa-film', 'Продолжения и связанные части')}${body}</section>`;
+    }
+
+    const similars = similarsResult.status === 'fulfilled' ? similarsResult.value : [];
+    if (similars.length) {
+        html += `<section data-reveal-root class="space-y-4 animate-fade-in-down">${sectionHeading('fa-solid fa-clone', 'Похожие фильмы')}${movieGrid(similars, RELATED_SHOW)}</section>`;
+    }
+
+    box.innerHTML = html;
+    observeForMeta(box);
+}
+
+
+function ensureCollectionsUI() {
+    const section = document.getElementById('collections-view');
+    const grid = document.getElementById('favorites-grid');
+    if (!section || !grid) return null;
+
+    const favBlock = grid.parentElement === section ? grid : grid.parentElement;
+
+    let tabs = document.getElementById('collections-tabs');
+    if (!tabs) {
+        tabs = document.createElement('div');
+        tabs.id = 'collections-tabs';
+        tabs.className = 'collections-tab-group';
+        tabs.setAttribute('role', 'tablist');
+        tabs.setAttribute('aria-label', 'Раздел подборок');
+        tabs.innerHTML = `
+            <button id="collections-tab-recommendations" type="button" role="tab" aria-selected="true" onclick="setCollectionsTab('recommendations')" class="collections-tab">
+                <span class="collections-tab-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span><span>Подборка</span>
+            </button>
+            <button id="collections-tab-favorites" type="button" role="tab" aria-selected="false" onclick="setCollectionsTab('favorites')" class="collections-tab">
+                <span class="collections-tab-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span><span>Избранное</span>
+            </button>`;
+        const head = section.firstElementChild;
+        if (head && head !== favBlock) head.after(tabs); else section.prepend(tabs);
+    }
+
+    let recBox = document.getElementById('recommendations-block');
+    if (!recBox) {
+        recBox = document.createElement('div');
+        recBox.id = 'recommendations-block';
+        recBox.className = 'space-y-4';
+        section.appendChild(recBox);
+    }
+    return { tabs, recBox, favBlock };
+}
+
+function setCollectionsTab(tab) {
+    collectionsTab = tab === 'favorites' ? 'favorites' : 'recommendations';
+    localStorage.setItem('zibCollectionsTab', collectionsTab);
+    renderCollections();
+}
+
+function renderCollections() {
+    const ui = ensureCollectionsUI();
+    if (!ui) return renderFavoritesTab();
+
+    const isRec = collectionsTab === 'recommendations';
+    document.getElementById('collections-tab-recommendations').setAttribute('aria-selected', String(isRec));
+    document.getElementById('collections-tab-favorites').setAttribute('aria-selected', String(!isRec));
+
+    const shown = isRec ? ui.recBox : ui.favBlock;
+    const hidden = isRec ? ui.favBlock : ui.recBox;
+    hidden.classList.add('hidden');
+    if (shown.classList.contains('hidden')) {
+        shown.classList.remove('hidden');
+        shown.classList.remove('animate-fade-in-down');
+        void shown.offsetWidth;
+        shown.classList.add('animate-fade-in-down');
+    }
+
+    if (isRec) renderRecommendations(ui.recBox); else renderFavoritesTab();
+}
+
+
+async function buildRecommendations() {
+    const sources = favorites.slice(0, RECOMMEND_SOURCES);
+    const lists = await mapLimit(sources, 3, src => getSimilars(src.kinopoiskId).catch(() => null));
+
+    const scores = new Map();
+    lists.forEach((items, rank) => {
+        if (!items) return;
+        const weight = 1 + 0.5 * (sources.length - rank) / sources.length;
+        const title = sources[rank].nameRu || sources[rank].nameOriginal || sources[rank].nameEn || '';
+        items.forEach((movie, idx) => {
+            const id = movieIdOf(movie);
+            if (!id || favIds.has(id)) return;
+            const gain = weight * (1 - 0.6 * idx / items.length);
+            const entry = scores.get(id) || { movie, score: 0, best: 0, because: title };
+            entry.score += gain;
+            if (gain > entry.best) { entry.best = gain; entry.because = title; }
+            scores.set(id, entry);
+        });
+    });
+
+    return {
+        items: [...scores.values()].sort((a, b) => b.score - a.score).slice(0, RECOMMEND_MAX),
+        failed: lists.filter(l => !l).length,
+        total: sources.length
+    };
+}
+
+async function renderRecommendations(box) {
+    const note = (icon, text, extra = '') => `<div class="text-center py-12 px-6 bg-m3-surfaceContainerLow rounded-3xl border border-m3-outlineVariant/20 border-dashed space-y-3">
+        <i class="${icon} text-3xl text-m3-outline"></i>
+        <p class="text-sm text-m3-secondary">${text}</p>${extra}
+    </div>`;
+
+    if (!authUser) {
+        box.innerHTML = note('fa-solid fa-user-lock', 'Войдите в профиль: подборка строится из фильмов, которые вы лайкнули.',
+            `<button onclick="switchNavTab('profile')" class="px-5 py-2 rounded-full bg-m3-primary text-m3-onPrimary text-sm font-bold cursor-pointer">Открыть профиль</button>`);
+        return;
+    }
+    if (!favorites.length) {
+        box.innerHTML = note('fa-regular fa-heart', 'Лайкните несколько фильмов или сериалов, и здесь появится подборка похожих.');
+        return;
+    }
+
+    const sig = favorites.slice(0, RECOMMEND_SOURCES).map(m => m.kinopoiskId).join(',');
+    if (recommendState.sig === sig && recommendState.html) {
+        box.innerHTML = recommendState.html;
+        observeForMeta(box);
+        return;
+    }
+
+    const seq = ++recommendSeq;
+    box.innerHTML = `<div class="text-center py-12">${zibLoader('2.75rem')}<div class="text-sm text-m3-outline mt-3">Подбираем фильмы по вашим лайкам...</div></div>`;
+
+    let result;
+    try {
+        result = await buildRecommendations();
+    } catch (err) {
+        result = { items: [], failed: 1, total: 1 };
+    }
+    if (seq !== recommendSeq || currentActiveTab !== 'collections' || collectionsTab !== 'recommendations') return;
+
+    if (!result.items.length) {
+        const broke = result.failed > 0;
+        box.innerHTML = note(broke ? 'fa-solid fa-triangle-exclamation' : 'fa-regular fa-face-meh',
+            broke ? 'Не удалось получить подборку. Проверьте соединение и попробуйте ещё раз.' : 'Пока нечего предложить: для ваших лайков не нашлось похожих.',
+            broke ? `<button onclick="recommendState = { sig: '', html: '' }; renderCollections()" class="px-5 py-2 rounded-full bg-m3-primary text-m3-onPrimary text-sm font-bold cursor-pointer">Повторить</button>` : '');
+        return;
+    }
+
+    const because = new Map(result.items.map(item => [movieIdOf(item.movie), item.because]));
+    const used = Math.min(favorites.length, RECOMMEND_SOURCES);
+    const html = `<div data-reveal-root class="space-y-4">
+        <p class="text-xs text-m3-outline">Подобрано по вашему избранному (${used}): фильмы и сериалы, похожие на лайкнутые.</p>
+        ${movieGrid(result.items.map(item => item.movie), RECOMMEND_SHOW, movie => 'Похоже на «' + because.get(movieIdOf(movie)) + '»')}
+    </div>`;
+
+    recommendState = { sig, html };
+    box.innerHTML = html;
+    observeForMeta(box);
+}
+
+
+function setSearchBusy(busy) {
+    const icon = document.getElementById('search-btn-icon');
+    if (!icon) return;
+    const loader = document.getElementById('search-btn-loader');
+    if (busy) {
+        if (!loader) icon.insertAdjacentHTML('beforebegin', `<span id="search-btn-loader" class="inline-flex">${zibLoader('1.15rem')}</span>`);
+        icon.classList.add('hidden');
+    } else {
+        if (loader) loader.remove();
+        icon.classList.remove('hidden');
+        icon.className = 'fa-solid fa-arrow-right';
+    }
+}
+
 async function openMoviePlayer(kpId) {
     kpId = String(kpId);
+    const wasPlayerVisible = isPlayerVisible();
     if (!isPlayerVisible()) {
         movieOpenedFromList = routeWritesEnabled;
         sessionStorage.setItem('zibBackTab', currentActiveTab === 'search' ? 'home' : currentActiveTab);
@@ -2016,7 +3033,7 @@ async function openMoviePlayer(kpId) {
     document.getElementById('player-movie-meta').innerHTML = zibLoader('1.5rem');
     document.getElementById('meta-bg-blur').style.backgroundImage = 'none';
 
-    // постер: миниатюра сразу, чтобы блок не прыгал
+
     currentPosterFull = '';
     currentPosterTitle = '';
     const posterImg = document.getElementById('player-poster-img');
@@ -2026,6 +3043,11 @@ async function openMoviePlayer(kpId) {
     activeMovieId = kpId;
     activeMovieType = 'FILM';
     updatePlayerFavBtn();
+
+
+    if (wasPlayerVisible) window.scrollTo({ top: 0, behavior: 'smooth' });
+    relatedBox().innerHTML = '';
+    loadRelatedMovies(kpId);
 
     const wrapper = document.getElementById('player-wrapper');
     if (wrapper) {
