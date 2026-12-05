@@ -1051,7 +1051,7 @@ function createMovieCard(movie, isSlider = false, opts = {}) {
             <button type="button" data-fav="${mId}" aria-label="Избранное" onclick="event.stopPropagation(); toggleFavorite('${mId}')" class="fav-btn ${isFav ? 'is-fav' : ''} absolute top-2 left-2 z-10 w-7 h-7 rounded-full bg-black/70 border border-white/10 flex items-center justify-center text-xs cursor-pointer">
                 <i class="${isFav ? 'fa-solid text-rose-400' : 'fa-regular text-white'} fa-heart"></i>
             </button>
-            ${opts.removable ? `<button type="button" title="Убрать из истории" aria-label="Убрать из истории" onclick="event.stopPropagation(); removeFromHistory('${mId}', this)" class="hist-remove-btn absolute bottom-2 right-2 z-10 w-7 h-7 rounded-full bg-black/70 hover:bg-red-500/80 border border-white/10 flex items-center justify-center text-xs text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>` : ''}
+            ${opts.removable && canEdit() ? `<button type="button" title="Убрать из истории" aria-label="Убрать из истории" onclick="event.stopPropagation(); removeFromHistory('${mId}', this)" class="hist-remove-btn absolute bottom-2 right-2 z-10 w-7 h-7 rounded-full bg-black/70 hover:bg-red-500/80 border border-white/10 flex items-center justify-center text-xs text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>` : ''}
         </div>
         <div class="flex-grow flex flex-col justify-end">
             <h3 class="font-bold text-xs sm:text-sm text-m3-onSurface line-clamp-2 group-hover:text-m3-primary transition-colors leading-tight">${name}</h3>
@@ -1488,6 +1488,23 @@ let profileError = '';
 let profileBusy = false;
 let freshToken = null;
 
+const ROLE_LABELS = { admin: 'Администратор', user: 'Пользователь', guest: 'Гость' };
+
+function authRole() {
+    return (authUser && authUser.role) || 'user';
+}
+
+function canEdit() {
+    if (!authUser) return true;
+    const role = authRole();
+    return role === 'admin' || role === 'user';
+}
+
+function updateRoleControls() {
+    const locked = !!authUser && !canEdit();
+    document.querySelectorAll('[data-edit-only]').forEach(el => el.classList.toggle('hidden', locked));
+}
+
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function slimMovie(m) {
@@ -1569,6 +1586,7 @@ function applyAccount(d) {
     favIds = new Set(favorites.map(m => String(m.kinopoiskId)));
     favorites.forEach(m => movieRegistry.set(String(m.kinopoiskId), m));
     saveAuthCache();
+    updateRoleControls();
     renderHistory();
     refreshAllFavUI();
     updatePlayerFavBtn();
@@ -1595,6 +1613,7 @@ function clearSession() {
     stopSessionsPolling();
     localStorage.removeItem('zibSession');
     localStorage.removeItem('zibCache');
+    updateRoleControls();
     renderHistory();
     refreshAllFavUI();
     updatePlayerFavBtn();
@@ -1640,6 +1659,10 @@ function addToHistory(movieData) {
 }
 
 function clearHistory() {
+    if (authUser && !canEdit()) {
+        showToast('Гостям нельзя очищать историю. Попросите администратора изменить роль сеанса.');
+        return;
+    }
     if (!getHistory().length) { showToast('История уже пуста.'); return; }
     if (!confirm('Очистить всю историю просмотров?')) return;
     if (authUser) {
@@ -1655,6 +1678,10 @@ function clearHistory() {
 
 function removeFromHistory(id, btn) {
     id = String(id);
+    if (authUser && !canEdit()) {
+        showToast('Гостям нельзя убирать фильмы из истории.');
+        return;
+    }
     if (!confirm('Убрать этот фильм из истории просмотров?')) return;
     const list = getHistory().filter(m => String(m.kinopoiskId || m.filmId) !== id);
     if (authUser) {
@@ -1717,6 +1744,11 @@ function toggleFavorite(id) {
             label: 'Войти',
             fn: () => { stopPlayer(); switchNavTab('profile'); }
         });
+        return;
+    }
+
+    if (!canEdit()) {
+        showToast('Гостям нельзя менять избранное. Попросите администратора изменить роль сеанса.');
         return;
     }
 
@@ -1837,6 +1869,10 @@ function renderProfileView() {
     if (kind === 'account') {
         const hist = getHistory().length;
         const meta = [fmtDate(authUser.createdAt) && 'Создан ' + fmtDate(authUser.createdAt), authUser.createdOn].filter(Boolean).join(' · ');
+        const guestNote = authRole() === 'guest' ? `<div class="flex gap-3 p-4 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
+                <i class="fa-solid fa-lock text-m3-primary mt-0.5"></i>
+                <p class="text-xs text-m3-secondary leading-relaxed">Роль «Гость»: можно смотреть историю и избранное, а просмотры сохраняются автоматически. Ставить лайки и очищать историю может пользователь или администратор.</p>
+            </div>` : '';
         const tokenBlock = sessionsCanManage ? `<div class="space-y-2">
                 <div class="text-xs font-bold text-m3-outline uppercase tracking-wider">Токен для входа</div>
                 <div class="flex items-center gap-2">
@@ -1849,7 +1885,10 @@ function renderProfileView() {
             <div class="flex items-center gap-4">
                 <div class="w-16 h-16 shrink-0 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center text-2xl font-bold">${esc((authUser.nickname || '?').charAt(0).toUpperCase())}</div>
                 <div class="min-w-0">
-                    <h2 class="text-2xl font-bold text-m3-onSurface truncate">${esc(authUser.nickname)}</h2>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-2xl font-bold text-m3-onSurface truncate">${esc(authUser.nickname)}</h2>
+                        <span class="px-2.5 py-0.5 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer text-[10px] font-bold uppercase tracking-wide">${esc(ROLE_LABELS[authRole()] || authRole())}</span>
+                    </div>
                     <p class="text-xs text-m3-outline mt-0.5">${esc(meta)}</p>
                 </div>
             </div>
@@ -1863,6 +1902,7 @@ function renderProfileView() {
                     <div class="text-xs text-m3-outline mt-0.5"><i class="fa-solid fa-heart mr-1 text-m3-primary"></i>В избранном</div>
                 </button>
             </div>
+            ${guestNote}
             ${tokenBlock}
             ${renderSessionsBlock()}
             <button onclick="profileLogout()" class="w-full px-5 py-3 rounded-full bg-m3-surfaceContainerHigh hover:bg-m3-surfaceContainerHighest text-red-300 text-sm font-bold border border-m3-outlineVariant/40 cursor-pointer"><i class="fa-solid fa-right-from-bracket mr-2"></i>Выйти из аккаунта</button>
@@ -1967,11 +2007,22 @@ function renderSessionsBlock() {
         body = '<div class="text-center py-4 text-sm text-red-400">Не удалось загрузить сеансы.</div>';
     } else {
         body = sessionsList.map(s => {
+            const role = s.role || 'user';
+            const roleLabel = ROLE_LABELS[role] || role;
             const badges = [
                 s.current ? '<span class="px-2 py-0.5 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer text-[10px] font-bold">Это устройство</span>' : '',
-                s.main ? '<span class="px-2 py-0.5 rounded-full bg-m3-primary text-m3-onPrimary text-[10px] font-bold"><i class="fa-solid fa-shield-halved mr-1"></i>Главная</span>' : ''
+                s.main ? '<span class="px-2 py-0.5 rounded-full bg-m3-primary text-m3-onPrimary text-[10px] font-bold"><i class="fa-solid fa-shield-halved mr-1"></i>Первый вход</span>' : '',
+                `<span class="px-2 py-0.5 rounded-full bg-m3-surfaceContainerHighest text-m3-onSurface text-[10px] font-bold">${esc(roleLabel)}</span>`
             ].join('');
-            const canDelete = sessionsCanManage && !s.current && !s.main;
+            const canDelete = sessionsCanManage && !s.current;
+            const roleControl = sessionsCanManage ? `<div class="mt-2 flex items-center gap-2">
+                <span class="text-[11px] text-m3-outline">Роль</span>
+                <select onchange="setSessionRole('${esc(s.id)}', this.value, this)" class="px-3 py-1.5 rounded-full bg-m3-surfaceContainerHigh border border-m3-outlineVariant/40 text-[11px] text-m3-onSurface cursor-pointer outline-none focus:border-m3-primary">
+                    <option value="admin"${role === 'admin' ? ' selected' : ''}>Администратор</option>
+                    <option value="user"${role === 'user' ? ' selected' : ''}>Пользователь</option>
+                    <option value="guest"${role === 'guest' ? ' selected' : ''}>Гость</option>
+                </select>
+            </div>` : '';
             return `<div data-session="${esc(s.id)}" class="flex items-center gap-3 p-3 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
                 <div class="w-11 h-11 shrink-0 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center text-lg"><i class="${osIcon(s.os)}"></i></div>
                 <div class="min-w-0 flex-1">
@@ -1979,6 +2030,7 @@ function renderSessionsBlock() {
                         <span class="text-sm font-bold text-m3-onSurface">${esc(s.os)} · ${esc(s.browser)}</span>${badges}
                     </div>
                     <div class="text-[11px] text-m3-outline mt-0.5">${s.current ? 'Активен сейчас' : 'Активность: ' + esc(fmtAgo(s.lastSeen))} · вход ${esc(fmtDate(s.createdAt))} · IP ${esc(s.ipMask)}</div>
+                    ${roleControl}
                 </div>
                 ${canDelete ? `<button onclick="deleteSession('${esc(s.id)}', this)" title="Завершить сеанс" class="w-10 h-10 shrink-0 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 transition-colors cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
             </div>`;
@@ -1989,7 +2041,7 @@ function renderSessionsBlock() {
     const killAll = sessionsCanManage && others > 0
         ? `<button onclick="deleteOtherSessions()" class="w-full px-4 py-2.5 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 text-xs font-bold border border-m3-outlineVariant/40 transition-colors cursor-pointer">Завершить все остальные сеансы</button>` : '';
     const hint = sessionsList.length && !sessionsCanManage
-        ? '<p class="text-[11px] text-m3-outline">Завершать чужие сеансы может только главный — тот, с которого был первый вход.</p>' : '';
+        ? '<p class="text-[11px] text-m3-outline">Завершать чужие сеансы и менять роли может только администратор.</p>' : '';
 
     return `<div class="space-y-3">
         <div class="flex items-center justify-between">
@@ -2010,6 +2062,12 @@ async function loadSessions({ silent = false } = {}) {
         if (seq !== sessionsReqSeq) return;
         sessionsList = data.sessions || [];
         sessionsCanManage = !!data.canManage;
+        const me = sessionsList.find(s => s.current);
+        if (me && me.role && authUser && authUser.role !== me.role) {
+            authUser.role = me.role;
+            saveAuthCache();
+            updateRoleControls();
+        }
         sessionsState = 'idle';
     } catch (e) {
         if (seq !== sessionsReqSeq) return;
@@ -2061,10 +2119,33 @@ async function deleteOtherSessions() {
     loadSessions();
 }
 
+async function setSessionRole(id, role, el) {
+    if (!sessionsCanManage) return;
+    try {
+        const data = await apiFetch('/api/sessions/' + id + '/role', { method: 'POST', body: { role } });
+        sessionsList = data.sessions || [];
+        sessionsCanManage = !!data.canManage;
+        const me = sessionsList.find(s => s.current);
+        if (me && me.role && authUser) {
+            authUser.role = me.role;
+            saveAuthCache();
+        }
+        sessionsSig = JSON.stringify([sessionsState, sessionsCanManage, sessionsList]);
+        if (el) el.blur();
+        showToast('Роль сеанса обновлена.');
+        updateRoleControls();
+        renderProfileView();
+    } catch (e) {
+        showToast(e.message);
+        await loadSessions();
+        renderProfileView();
+    }
+}
+
 
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !authToken) return;
-    apiFetch('/api/me').catch(() => {});
+    apiFetch('/api/me').then(applyAccount).catch(() => {});
     if (currentActiveTab === 'profile' && authUser && !freshToken) loadSessions({ silent: true });
 });
 

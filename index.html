@@ -157,7 +157,7 @@
                     <h2 class="text-xl font-bold text-m3-onSurface tracking-wide flex items-center gap-2">
                         <i class="fa-solid fa-clock-rotate-left text-m3-primary"></i> Вы смотрели
                     </h2>
-                    <button onclick="clearHistory()" class="text-[10px] text-m3-outline hover:text-red-400 transition-colors uppercase tracking-wider font-bold cursor-pointer">Очистить</button>
+                    <button onclick="clearHistory()" data-edit-only class="text-[10px] text-m3-outline hover:text-red-400 transition-colors uppercase tracking-wider font-bold cursor-pointer">Очистить</button>
                 </div>
                 <div class="relative group/slider">
                     <div class="slider-fade slider-fade-l"></div><div class="slider-fade slider-fade-r"></div>
@@ -405,7 +405,7 @@
                         <div class="text-sm font-medium text-m3-onSurface">История просмотров</div>
                         <p class="text-xs text-m3-outline mt-0.5">Удалить всю историю. Отдельный фильм можно убрать крестиком на его карточке.</p>
                     </div>
-                    <button onclick="clearHistory()" class="shrink-0 px-4 py-2 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 text-xs font-bold border border-m3-outlineVariant/40 cursor-pointer">
+                    <button onclick="clearHistory()" data-edit-only class="shrink-0 px-4 py-2 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 text-xs font-bold border border-m3-outlineVariant/40 cursor-pointer">
                         <i class="fa-regular fa-trash-can mr-1.5"></i>Очистить
                     </button>
                 </div>
