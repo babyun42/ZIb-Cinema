@@ -2009,20 +2009,20 @@ function renderSessionsBlock() {
         body = sessionsList.map(s => {
             const role = s.role || 'user';
             const roleLabel = ROLE_LABELS[role] || role;
-            const badges = [
-                s.current ? '<span class="px-2 py-0.5 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer text-[10px] font-bold">Это устройство</span>' : '',
-                s.main ? '<span class="px-2 py-0.5 rounded-full bg-m3-primary text-m3-onPrimary text-[10px] font-bold"><i class="fa-solid fa-shield-halved mr-1"></i>Первый вход</span>' : '',
-                `<span class="px-2 py-0.5 rounded-full bg-m3-surfaceContainerHighest text-m3-onSurface text-[10px] font-bold">${esc(roleLabel)}</span>`
-            ].join('');
-            const canDelete = sessionsCanManage && !s.current;
-            const roleControl = sessionsCanManage ? `<div class="mt-2 flex items-center gap-2">
-                <span class="text-[11px] text-m3-outline">Роль</span>
-                <select onchange="setSessionRole('${esc(s.id)}', this.value, this)" class="px-3 py-1.5 rounded-full bg-m3-surfaceContainerHigh border border-m3-outlineVariant/40 text-[11px] text-m3-onSurface cursor-pointer outline-none focus:border-m3-primary">
+            const roleBadge = sessionsCanManage ? `<span class="relative inline-flex items-center">
+                <select onchange="setSessionRole('${esc(s.id)}', this.value, this)" title="Изменить роль" class="appearance-none pl-2 pr-5 py-0.5 rounded-full bg-m3-surfaceContainerHighest hover:bg-m3-surfaceContainerHigh text-m3-onSurface text-[10px] font-bold leading-none cursor-pointer outline-none border border-transparent focus:border-m3-primary">
                     <option value="admin"${role === 'admin' ? ' selected' : ''}>Администратор</option>
                     <option value="user"${role === 'user' ? ' selected' : ''}>Пользователь</option>
                     <option value="guest"${role === 'guest' ? ' selected' : ''}>Гость</option>
                 </select>
-            </div>` : '';
+                <i class="fa-solid fa-chevron-down absolute right-1.5 text-[8px] pointer-events-none text-m3-onSurface/70"></i>
+            </span>` : `<span class="px-2 py-0.5 rounded-full bg-m3-surfaceContainerHighest text-m3-onSurface text-[10px] font-bold">${esc(roleLabel)}</span>`;
+            const badges = [
+                s.current ? '<span class="px-2 py-0.5 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer text-[10px] font-bold">Это устройство</span>' : '',
+                s.main ? '<span class="px-2 py-0.5 rounded-full bg-m3-primary text-m3-onPrimary text-[10px] font-bold"><i class="fa-solid fa-shield-halved mr-1"></i>Первый вход</span>' : '',
+                roleBadge
+            ].join('');
+            const canDelete = sessionsCanManage && !s.current;
             return `<div data-session="${esc(s.id)}" class="flex items-center gap-3 p-3 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
                 <div class="w-11 h-11 shrink-0 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center text-lg"><i class="${osIcon(s.os)}"></i></div>
                 <div class="min-w-0 flex-1">
@@ -2030,7 +2030,6 @@ function renderSessionsBlock() {
                         <span class="text-sm font-bold text-m3-onSurface">${esc(s.os)} · ${esc(s.browser)}</span>${badges}
                     </div>
                     <div class="text-[11px] text-m3-outline mt-0.5">${s.current ? 'Активен сейчас' : 'Активность: ' + esc(fmtAgo(s.lastSeen))} · вход ${esc(fmtDate(s.createdAt))} · IP ${esc(s.ipMask)}</div>
-                    ${roleControl}
                 </div>
                 ${canDelete ? `<button onclick="deleteSession('${esc(s.id)}', this)" title="Завершить сеанс" class="w-10 h-10 shrink-0 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 transition-colors cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
             </div>`;
@@ -2039,7 +2038,7 @@ function renderSessionsBlock() {
 
     const others = sessionsList.filter(s => !s.current).length;
     const killAll = sessionsCanManage && others > 0
-        ? `<button onclick="deleteOtherSessions()" class="w-full px-4 py-2.5 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 text-xs font-bold border border-m3-outlineVariant/40 transition-colors cursor-pointer">Завершить все остальные сеансы</button>` : '';
+        ? `<button onclick="deleteOtherSessions()" class="w-full px-5 py-3 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 text-sm font-bold border border-m3-outlineVariant/40 transition-colors cursor-pointer">Завершить все остальные сеансы</button>` : '';
     const hint = sessionsList.length && !sessionsCanManage
         ? '<p class="text-[11px] text-m3-outline">Завершать чужие сеансы и менять роли может только администратор.</p>' : '';
 
