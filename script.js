@@ -2,10 +2,6 @@
 const BACKEND_URL = 'https://zib-cinema.xyz:8443';
 
 
-const SLIDER_FADE_EXTRA_TOP = 10;
-const SLIDER_FADE_EXTRA_BOTTOM = 10;
-
-
 const SITE_INFO_TITLE = 'О сайте';
 const SITE_INFO_TEXT = `Zib-Cinema — просто сайт для просмотра фильмов
 
@@ -21,8 +17,24 @@ const SITE_INFO_TEXT = `Zib-Cinema — просто сайт для просмо
 
 
 let ZIB_LOADER_SHAPES = ['softBurst', 'cookie9', 'pentagon', 'pill', 'sunny', 'cookie4', 'oval'];
-const ZIB_LOADER_HOLD_MS = 200;
-const ZIB_LOADER_MORPH_MS = 400;
+// У каждой фигуры своя пауза и длительность морфинга — переключения не выглядят
+// механически одинаковыми. Паттерн повторяется, если фигур больше.
+const ZIB_LOADER_TIMING = [
+    { hold: 220, morph: 420 },
+    { hold: 120, morph: 360 },
+    { hold: 300, morph: 460 },
+    { hold: 160, morph: 380 },
+    { hold: 260, morph: 440 },
+    { hold: 100, morph: 340 },
+    { hold: 320, morph: 480 }
+];
+const ZIB_LOGO_SWAP_SPEED = 1.8;
+const ZIB_LOGO_HOLD_SCALE = 4;
+const ZIB_LOGO_MORPH_SCALE = 2.7;
+const ZIB_LOGO_SWAP_BOOST = 2.3;
+// Скорость вращения фигуры в логотипе, градусы за миллисекунду.
+const ZIB_LOGO_SPIN_NORMAL = 360 / 3600;
+const ZIB_LOGO_SPIN_FAST = 360 / 1000;
 
 const ZIB_SHAPE_N = 240;
 
@@ -272,11 +284,19 @@ function _zSmoothPts(p, sigma) {
 }
 
 function _zNormalize(p) {
-    const poly = []; for (let i = 0; i < ZIB_SHAPE_N; i++) poly.push([p[2 * i], p[2 * i + 1]]);
-    const [cx, cy] = _zCentroid(poly);
-    let maxR = 0;
-    for (const [x, y] of poly) maxR = Math.max(maxR, Math.hypot(x - cx, y - cy));
-    const s = 46 / maxR, out = new Float64Array(p.length);
+    // Центрируем фигуру по середине её видимых границ, а не по центру масс:
+    // так треугольник в логотипе оказывается ровно в середине любой фигуры.
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < ZIB_SHAPE_N; i++) {
+        const x = p[2 * i], y = p[2 * i + 1];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+    }
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    const s = 46 / Math.max(maxX - cx, maxY - cy);
+    const out = new Float64Array(p.length);
     for (let i = 0; i < ZIB_SHAPE_N; i++) {
         out[2 * i] = 50 + (p[2 * i] - cx) * s;
         out[2 * i + 1] = 50 + (p[2 * i + 1] - cy) * s;
@@ -297,30 +317,113 @@ function zibShapePath(points) {
 }
 
 
-const _zEaseOutBack = t => { const c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+const _zSmoothStep = t => t * t * (3 - 2 * t);
 const _zLoaderIds = () => ZIB_LOADER_SHAPES === 'all' ? Object.keys(ZIB_SHAPES) : ZIB_LOADER_SHAPES.filter(id => ZIB_SHAPES[id]);
+const _zLoaderTiming = ids => ids.map((_, i) => ZIB_LOADER_TIMING[i % ZIB_LOADER_TIMING.length]);
+
+function _zLoaderFrame(now) {
+    const ids = _zLoaderIds();
+    const timing = _zLoaderTiming(ids);
+    const total = timing.reduce((sum, t) => sum + t.hold + t.morph, 0);
+    let local = ((now % total) + total) % total;
+
+    for (let i = 0; i < ids.length; i++) {
+        const t = timing[i];
+        if (local < t.hold) return { from: zibShapePoints(ids[i]), progress: 0 };
+        local -= t.hold;
+
+        if (local < t.morph) {
+            const from = zibShapePoints(ids[i]);
+            const to = zibShapePoints(ids[(i + 1) % ids.length]);
+            return { from, to, progress: local / t.morph };
+        }
+        local -= t.morph;
+    }
+
+    return { from: zibShapePoints(ids[0]), progress: 0 };
+}
+
+function _zMixShape(from, to, progress) {
+    return from.map((point, i) => point + (to[i] - point) * progress);
+}
 
 function zibLoaderPathAt(now) {
-    const ids = _zLoaderIds(), period = ZIB_LOADER_HOLD_MS + ZIB_LOADER_MORPH_MS;
-    const step = Math.floor(now / period), local = now % period;
-    const from = zibShapePoints(ids[step % ids.length]);
-    if (local < ZIB_LOADER_HOLD_MS) return zibShapePath(from);
-    const to = zibShapePoints(ids[(step + 1) % ids.length]);
-    const e = _zEaseOutBack((local - ZIB_LOADER_HOLD_MS) / ZIB_LOADER_MORPH_MS);
-    const mid = new Float64Array(from.length);
-    for (let i = 0; i < mid.length; i++) mid[i] = from[i] + (to[i] - from[i]) * e;
-    return zibShapePath(mid);
+    const { from, to, progress } = _zLoaderFrame(now);
+    return zibShapePath(to ? _zMixShape(from, to, _zSmoothStep(progress)) : from);
 }
 
 let _zLoaderRunning = false, _zLoaderIdle = 0, _zLoaderLastD = '';
+let _zLogoPressed = false, _zLogoBoost = 0;
+let _zLogoPhase = 0, _zLogoAngle = 0, _zLogoLastNow = 0;
+let _zLogoUntil = 0, _zLogoTransition = 0;
+
+function _zLogoPlate(angle) {
+    const rotation = angle * Math.PI / 180;
+    const radius = 40;
+    const cornerOffset = 50 - radius;
+    // Углы скруглённого квадрата остаются на месте при любом вращении SVG.
+    return _zRadial(50, 50, a => {
+        const x = Math.abs(Math.cos(a + rotation));
+        const y = Math.abs(Math.sin(a + rotation));
+        const side = 50 / Math.max(x, y);
+        if (side * Math.min(x, y) <= cornerOffset) return side;
+        const corner = cornerOffset * (x + y);
+        return corner + Math.sqrt(corner ** 2 + radius ** 2 - 2 * cornerOffset ** 2);
+    });
+}
+
+function _zLogoTick(now, logo) {
+    const active = now < _zLogoUntil;
+    const elapsed = Math.max(0, now - _zLogoLastNow);
+    const dt = Math.min(64, elapsed);
+    _zLogoLastNow = now;
+    const direction = active ? 1 : -1;
+    _zLogoTransition = Math.max(0, Math.min(1, _zLogoTransition + direction * elapsed / 420));
+    const blend = _zSmoothStep(_zLogoTransition);
+
+    const boostTarget = _zLogoPressed ? 1 : 0;
+    const tau = _zLogoPressed ? 120 : 240;
+    _zLogoBoost += (boostTarget - _zLogoBoost) * (1 - Math.exp(-dt / tau));
+    const spinSpeed = ZIB_LOGO_SPIN_NORMAL + (ZIB_LOGO_SPIN_FAST - ZIB_LOGO_SPIN_NORMAL) * _zLogoBoost;
+    _zLogoAngle = (_zLogoAngle + spinSpeed * dt * blend) % 360;
+
+    const { from, to, progress } = _zLoaderFrame(_zLogoPhase);
+    const swapSpeed = ZIB_LOGO_SWAP_SPEED * (1 + (ZIB_LOGO_SWAP_BOOST - 1) * _zLogoBoost);
+    const timeScale = to ? ZIB_LOGO_MORPH_SCALE : ZIB_LOGO_HOLD_SCALE;
+    _zLogoPhase += dt * blend * swapSpeed / timeScale;
+
+    // Мягкое начало, быстрая середина и короткий акцент размера на каждом свапе.
+    const ease = progress ** 3 * (10 + progress * (6 * progress - 15));
+    const accent = Math.sin(Math.PI * progress) ** 2;
+    const angle = blend ? _zLogoAngle + 10 * accent * blend : 0;
+    let points = to ? _zMixShape(from, to, ease) : from;
+    if (blend < 1) points = _zMixShape(_zLogoPlate(angle), points, blend);
+
+    const loader = logo.querySelector('.logo-md3-loader');
+    loader.style.setProperty('--logo-blend', blend);
+    loader.style.setProperty('--logo-pulse', 0.06 * accent * blend);
+    const svg = loader.querySelector('svg');
+    svg.style.transform = `rotate(${angle}deg)`;
+    svg.querySelector('path').setAttribute('d', zibShapePath(points));
+
+    if (!active && !blend) logo.classList.remove('is-loading');
+}
 
 function _zLoaderTick(now) {
+    const logo = document.querySelector('#header-logo.is-loading');
+    if (logo) _zLogoTick(now, logo);
     const nodes = document.querySelectorAll('.zib-loader path');
-    if (!nodes.length) {
+    if (!nodes.length && !logo) {
         if (++_zLoaderIdle > 90) { _zLoaderRunning = false; return; }
     } else _zLoaderIdle = 0;
-    const d = zibLoaderPathAt(now);
-    if (d !== _zLoaderLastD) { _zLoaderLastD = d; nodes.forEach(n => n.setAttribute('d', d)); }
+
+    if (nodes.length) {
+        _zLoaderLastD = zibLoaderPathAt(now);
+        nodes.forEach(n => {
+            if (n.getAttribute('d') !== _zLoaderLastD) n.setAttribute('d', _zLoaderLastD);
+        });
+    }
+
     requestAnimationFrame(_zLoaderTick);
 }
 
@@ -548,7 +651,8 @@ function updateSettingsUIActiveStates() {
 
 
 const UI_OPTIONS = {
-    navHover: { storageKey: 'zibUiNavHover', defaultOn: true, offClass: 'no-nav-hover' }
+    navHover: { storageKey: 'zibUiNavHover', defaultOn: true, offClass: 'no-nav-hover' },
+    recommendationCaptions: { storageKey: 'zibUiRecommendationCaptions', defaultOn: false }
 };
 
 function getUiOption(name) {
@@ -559,7 +663,8 @@ function getUiOption(name) {
 
 function applyUiOptions() {
     for (const name of Object.keys(UI_OPTIONS)) {
-        document.documentElement.classList.toggle(UI_OPTIONS[name].offClass, !getUiOption(name));
+        const { offClass } = UI_OPTIONS[name];
+        if (offClass) document.documentElement.classList.toggle(offClass, !getUiOption(name));
     }
 }
 
@@ -567,6 +672,15 @@ function toggleUiOption(name) {
     localStorage.setItem(UI_OPTIONS[name].storageKey, getUiOption(name) ? '0' : '1');
     applyUiOptions();
     updateSettingsUIActiveStates();
+}
+
+// toggleSettingsFolder раскрывает папку с настройками кастомизации.
+function toggleSettingsFolder(btn) {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const card = btn.parentElement;
+    const folder = card ? card.querySelector('.settings-folder') : null;
+    if (folder) folder.classList.toggle('is-open', open);
 }
 
 applyUiOptions();
@@ -614,11 +728,100 @@ function openSiteInfo() {
 
 let currentPosterFull = '';
 let currentPosterTitle = '';
+let resetPosterZoom;
+
+function initPosterZoom(img) {
+    const viewer = document.getElementById('poster-viewer');
+    const frame = img.parentElement;
+    const pointers = new Map();
+    let scale = 1, x = 0, y = 0;
+
+    function render() {
+        const bounds = frame.getBoundingClientRect();
+        const viewport = viewer.getBoundingClientRect();
+        const limitX = scale > 1 ? Math.max(0, (bounds.width * scale - viewport.width) / 2) : 0;
+        const extraHeight = bounds.height * (scale - 1) / 2;
+        const alignTop = viewport.top - bounds.top + extraHeight;
+        const alignBottom = viewport.bottom - bounds.bottom - extraHeight;
+        x = Math.max(-limitX, Math.min(limitX, x));
+        y = alignTop > alignBottom ? Math.max(alignBottom, Math.min(alignTop, y))
+            : Math.max(alignTop, Math.min(alignBottom, 0));
+        if (scale === 1) x = y = 0;
+        img.style.transform = scale === 1 ? '' : `translate(${x}px, ${y}px) scale(${scale})`;
+        img.classList.toggle('is-zoomed', scale > 1);
+    }
+
+    function zoom(nextScale, fromX, fromY, toX = fromX, toY = fromY) {
+        const bounds = frame.getBoundingClientRect();
+        const centerX = bounds.left + bounds.width / 2;
+        const centerY = bounds.top + bounds.height / 2;
+        nextScale = Math.max(1, Math.min(5, nextScale));
+        const ratio = nextScale / scale;
+        x = toX - centerX - (fromX - centerX - x) * ratio;
+        y = toY - centerY - (fromY - centerY - y) * ratio;
+        scale = nextScale;
+        render();
+    }
+
+    viewer.addEventListener('wheel', e => {
+        if (!viewer.classList.contains('is-open')) return;
+        const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewer.clientHeight : 1);
+        e.preventDefault();
+        zoom(scale * Math.exp(-delta * .002), e.clientX, e.clientY);
+    }, { passive: false });
+
+    img.addEventListener('dblclick', e => zoom(scale > 1 ? 1 : 2, e.clientX, e.clientY));
+
+    viewer.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || e.target.closest('button') || pointers.size >= 2) return;
+        if (e.target !== img && !(e.pointerType === 'touch' && pointers.size === 1)) return;
+        if (pointers.size && e.pointerType !== 'touch') return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        img.setPointerCapture(e.pointerId);
+    });
+
+    img.addEventListener('pointermove', e => {
+        const previous = pointers.get(e.pointerId);
+        if (!previous) return;
+        const other = pointers.size === 2 && [...pointers].find(([id]) => id !== e.pointerId)[1];
+        const point = { x: e.clientX, y: e.clientY };
+        pointers.set(e.pointerId, point);
+        if (other) {
+            const distance = Math.hypot(previous.x - other.x, previous.y - other.y);
+            const nextDistance = Math.hypot(point.x - other.x, point.y - other.y);
+            zoom(scale * nextDistance / Math.max(1, distance),
+                (previous.x + other.x) / 2, (previous.y + other.y) / 2,
+                (point.x + other.x) / 2, (point.y + other.y) / 2);
+        } else if (scale > 1) {
+            x += point.x - previous.x;
+            y += point.y - previous.y;
+            render();
+        }
+    });
+
+    const release = e => pointers.delete(e.pointerId);
+    img.addEventListener('pointerup', release);
+    img.addEventListener('pointercancel', release);
+    img.addEventListener('lostpointercapture', release);
+    img.addEventListener('load', render);
+    window.addEventListener('resize', render);
+
+    return () => {
+        for (const id of pointers.keys()) {
+            if (img.hasPointerCapture(id)) img.releasePointerCapture(id);
+        }
+        pointers.clear();
+        scale = 1;
+        render();
+    };
+}
 
 function openPosterViewer() {
     const thumb = document.getElementById('player-poster-img');
     const img = document.getElementById('poster-viewer-img');
     const thumbSrc = thumb ? thumb.src : '';
+    resetPosterZoom ??= initPosterZoom(img);
+    resetPosterZoom();
     img.onerror = () => { img.onerror = null; img.src = thumbSrc || fallbackPoster; };
     img.src = currentPosterFull || thumbSrc || fallbackPoster;
     document.getElementById('poster-viewer-caption').textContent = currentPosterTitle;
@@ -736,7 +939,46 @@ function initHeaderLogoAutohide() {
     update();
 }
 
+// initLogoEasterEgg: несколько быстрых нажатий на иконку запускают MD3-загрузку.
+// Треугольник остаётся поверх вращающихся фигур.
+function initLogoEasterEgg() {
+    const icon = document.getElementById('logo-icon');
+    const logo = document.getElementById('header-logo');
+    if (!icon || !logo) return;
+    const WINDOW_MS = 1300;
+    const NEEDED = 3;
+    const SHOW_MS = 4500;
+    let taps = [];
+    icon.addEventListener('click', () => {
+        const now = Date.now();
+        taps = taps.filter(t => now - t < WINDOW_MS);
+        taps.push(now);
+        if (taps.length < NEEDED) return;
+        taps = [];
+        if (!logo.classList.contains('is-loading')) {
+            _zLogoLastNow = performance.now();
+            _zLogoPhase = _zLogoAngle = 0;
+            _zLogoBoost = 0;
+        }
+        _zLogoUntil = performance.now() + SHOW_MS;
+        logo.classList.add('is-loading');
+        zibLoaderStart();
+    });
+
+    const releaseLogo = () => { _zLogoPressed = false; };
+    icon.addEventListener('pointerdown', (e) => {
+        if (e.button) return;
+        _zLogoPressed = true;
+        try { icon.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
+    });
+    icon.addEventListener('pointercancel', releaseLogo);
+    icon.addEventListener('lostpointercapture', releaseLogo);
+    window.addEventListener('pointerup', releaseLogo);
+    window.addEventListener('blur', releaseLogo);
+}
+
 window.onload = function() {
+    initTokenRotationWave();
 
     const initialRoute = parseRoute(location.hash);
     let baseTab = initialRoute.type === 'tab' ? initialRoute.tab : sessionStorage.getItem('zibBackTab');
@@ -746,6 +988,7 @@ window.onload = function() {
     initSliderArrows();
     initSliderMouse();
     initHeaderLogoAutohide();
+    initLogoEasterEgg();
     loadHomeData();
     renderHistory();
     initAuth();
@@ -772,22 +1015,13 @@ window.onload = function() {
 
 function updateSliderFade(el) {
     const first = el.firstElementChild, last = el.lastElementChild;
-    const wrap = el.parentElement;
-    const fl = wrap && wrap.querySelector('.slider-fade-l');
-    const fr = wrap && wrap.querySelector('.slider-fade-r');
-    if (!first || !last || !fl || !fr) return;
-
-
-
-    [fl, fr].forEach(o => {
-        o.style.top = (first.offsetTop - SLIDER_FADE_EXTRA_TOP) + 'px';
-        o.style.height = (first.offsetHeight + SLIDER_FADE_EXTRA_TOP + SLIDER_FADE_EXTRA_BOTTOM) + 'px';
-    });
+    if (!first || !last) return;
 
     const box = el.getBoundingClientRect();
 
-    fl.classList.toggle('is-on', first.getBoundingClientRect().left < box.left - 2);
-    fr.classList.toggle('is-on', last.getBoundingClientRect().right > box.right + 2);
+    // Растворяем карточки у краёв маской, а не тёмной накладкой поверх них.
+    el.style.setProperty('--slider-fade-l', first.getBoundingClientRect().left < box.left - 2 ? '2rem' : '0px');
+    el.style.setProperty('--slider-fade-r', last.getBoundingClientRect().right > box.right + 2 ? '2rem' : '0px');
 }
 
 function initSliderFades() {
@@ -1032,9 +1266,10 @@ function createMovieCard(movie, isSlider = false, opts = {}) {
     if (slim) movieRegistry.set(String(mId), slim);
 
     const widthClass = isSlider ? 'w-36 sm:w-44 shrink-0' : 'w-full';
+    const shadowClass = isSlider ? 'slider-card' : 'shadow-md hover:shadow-xl';
 
     return `
-    <div onclick="openMoviePlayer('${mId}')" data-mid="${mId}"${metaMissing ? ' data-meta-missing' : ''} class="${isSlider ? '' : 'grid-card '}${widthClass} group relative bg-m3-surfaceContainer p-2 sm:p-3 rounded-3xl border border-m3-outlineVariant/20 hover:border-m3-outlineVariant/50 shadow-md hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between h-full">
+    <div onclick="openMoviePlayer('${mId}')" data-mid="${mId}"${metaMissing ? ' data-meta-missing' : ''} class="${isSlider ? '' : 'grid-card '}${widthClass} group relative bg-m3-surfaceContainer p-2 sm:p-3 rounded-3xl border border-m3-outlineVariant/20 hover:border-m3-outlineVariant/50 ${shadowClass} transition-all duration-300 cursor-pointer flex flex-col justify-between h-full">
         <div class="relative aspect-[2/3] rounded-2xl overflow-hidden mb-3 bg-m3-surfaceContainerLowest">
             <img src="https://st.kp.yandex.net/images/film_big/${mId}.jpg" alt="${name}"
                  referrerpolicy="no-referrer" loading="lazy" decoding="async"
@@ -1048,10 +1283,10 @@ function createMovieCard(movie, isSlider = false, opts = {}) {
                     <i class="fa-solid fa-play ml-0.5"></i>
                 </div>
             </div>
-            <button type="button" data-fav="${mId}" aria-label="Избранное" onclick="event.stopPropagation(); toggleFavorite('${mId}')" class="fav-btn ${isFav ? 'is-fav' : ''} absolute top-2 left-2 z-10 w-7 h-7 rounded-full bg-black/70 border border-white/10 flex items-center justify-center text-xs cursor-pointer">
+            ${denyFavoritesEdit() ? '' : `<button type="button" data-fav="${mId}" aria-label="Избранное" onclick="event.stopPropagation(); toggleFavorite('${mId}')" class="fav-btn ${isFav ? 'is-fav' : ''} absolute top-2 left-2 z-10 w-7 h-7 rounded-full bg-black/70 border border-white/10 flex items-center justify-center text-xs cursor-pointer">
                 <i class="${isFav ? 'fa-solid text-rose-400' : 'fa-regular text-white'} fa-heart"></i>
-            </button>
-            ${opts.removable && canEdit() ? `<button type="button" title="Убрать из истории" aria-label="Убрать из истории" onclick="event.stopPropagation(); removeFromHistory('${mId}', this)" class="hist-remove-btn absolute bottom-2 right-2 z-10 w-7 h-7 rounded-full bg-black/70 hover:bg-red-500/80 border border-white/10 flex items-center justify-center text-xs text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>` : ''}
+            </button>`}
+            ${opts.removable && canEdit() && !denyHistory() && !denyHistoryDelete() ? `<button type="button" title="Убрать из истории" aria-label="Убрать из истории" onclick="event.stopPropagation(); removeFromHistory('${mId}', this)" class="hist-remove-btn absolute bottom-2 right-2 z-10 w-7 h-7 rounded-full bg-black/70 hover:bg-red-500/80 border border-white/10 flex items-center justify-center text-xs text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>` : ''}
         </div>
         <div class="flex-grow flex flex-col justify-end">
             <h3 class="font-bold text-xs sm:text-sm text-m3-onSurface line-clamp-2 group-hover:text-m3-primary transition-colors leading-tight">${name}</h3>
@@ -1195,6 +1430,7 @@ function switchNavTab(tabName) {
         if(searchView) showMainView(searchView, direction);
     } else if (tabName === 'settings') {
         showMainView(settingsView, direction);
+        loadTokenRotation();
     } else if (tabName === 'profile') {
         showMainView(profileView, direction);
         renderProfileView();
@@ -1481,14 +1717,32 @@ let sessionsPollTimer = null;
 let sessionsReqSeq = 0;
 let authUser = null;
 let authHistory = [];
-let favorites = [];
-let favIds = new Set();
+const LOCAL_FAVORITES_KEY = 'zibLocalFavorites';
+let favorites = getLocalFavorites();
+let favIds = new Set(favorites.map(m => String(m.kinopoiskId)));
+const pendingFavoriteEdits = new Set();
 let profileMode = 'create';
 let profileError = '';
 let profileBusy = false;
 let freshToken = null;
+let sessionSettingsIds = new Set();
+let sessionRolePickerIds = new Set();
+let sessionPermsIds = new Set();
+let historySaveWarned = false;
 
 const ROLE_LABELS = { admin: 'Администратор', user: 'Пользователь', guest: 'Гость' };
+
+// Пресеты разрешений: при выборе роли переключатели выставляются автоматически.
+const ROLE_PRESETS = {
+    admin: { favorites: true, favoritesEdit: true, history: true, historySave: true, historyDelete: true, tokenView: true, tokenChange: true },
+    user:  { favorites: true, favoritesEdit: true, history: true, historySave: true, historyDelete: true, tokenView: false, tokenChange: false },
+    guest: { favorites: true, favoritesEdit: false, history: true, historySave: true, historyDelete: false, tokenView: false, tokenChange: false }
+};
+const ROLE_HINTS = {
+    admin: 'Полный доступ, включая токен',
+    user: 'История и избранное без доступа к токену',
+    guest: 'Только просмотр истории и избранного'
+};
 
 function authRole() {
     return (authUser && authUser.role) || 'user';
@@ -1500,9 +1754,41 @@ function canEdit() {
     return role === 'admin' || role === 'user';
 }
 
+function denyFavorites() {
+    return !!(authUser && authUser.denyFavorites);
+}
+
+function denyFavoritesEdit() {
+    return denyFavorites() || !!(authUser && authUser.denyFavoritesEdit);
+}
+
+function denyHistory() {
+    return !!(authUser && authUser.denyHistory);
+}
+
+function denyHistorySave() {
+    return !!(authUser && authUser.denyHistorySave);
+}
+
+function denyHistoryDelete() {
+    return !!(authUser && authUser.denyHistoryDelete);
+}
+
+function denyTokenView() {
+    return !!(authUser && authUser.denyTokenView);
+}
+
+function denyTokenChange() {
+    return !!(authUser && authUser.denyTokenChange);
+}
+
 function updateRoleControls() {
     const locked = !!authUser && !canEdit();
     document.querySelectorAll('[data-edit-only]').forEach(el => el.classList.toggle('hidden', locked));
+    document.querySelectorAll('[data-delete-only]').forEach(el => el.classList.toggle('hidden', locked || denyHistoryDelete()));
+    document.body.classList.toggle('no-favorites', denyFavorites());
+    document.body.classList.toggle('no-favorites-edit', denyFavoritesEdit());
+    renderTokenRotation();
 }
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1516,6 +1802,14 @@ function slimMovie(m) {
     const r = m.ratingKinopoisk ?? m.rating;
     if (r !== undefined && r !== null && r !== '' && !isNaN(Number(r))) out.ratingKinopoisk = Number(r);
     return out;
+}
+
+function getLocalFavorites() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(LOCAL_FAVORITES_KEY) || '[]');
+        if (Array.isArray(stored)) return stored.map(slimMovie).filter(Boolean);
+    } catch { }
+    return [];
 }
 
 async function apiFetch(path, { method = 'GET', body, token = authToken } = {}) {
@@ -1581,16 +1875,18 @@ function saveAuthCache() {
 
 function applyAccount(d) {
     authUser = d.user;
-    authHistory = d.history || [];
-    favorites = d.favorites || [];
+    authHistory = authUser.denyHistory ? [] : (d.history || []);
+    favorites = authUser.denyFavorites ? [] : (d.favorites || []);
     favIds = new Set(favorites.map(m => String(m.kinopoiskId)));
     favorites.forEach(m => movieRegistry.set(String(m.kinopoiskId), m));
+    historySaveWarned = false;
     saveAuthCache();
     updateRoleControls();
+    if (currentActiveTab === 'settings') loadTokenRotation();
     renderHistory();
     refreshAllFavUI();
     updatePlayerFavBtn();
-    if (currentActiveTab === 'profile') renderProfileView();
+    if (currentActiveTab === 'profile' && !sessionSettingsIds.size) renderProfileView();
     if (currentActiveTab === 'collections') renderCollections();
 }
 
@@ -1607,8 +1903,13 @@ async function initAuth() {
 }
 
 function clearSession() {
-    authToken = null; authUser = null; authHistory = []; favorites = []; favIds = new Set();
-    freshToken = null; sessionsList = []; sessionsCanManage = false; tokenReveal = null;
+    authToken = null; authUser = null; authHistory = [];
+    tokenRotationState = null;
+    favorites = getLocalFavorites();
+    favIds = new Set(favorites.map(m => String(m.kinopoiskId)));
+    freshToken = null; sessionsList = []; sessionsCanManage = false; tokenReveal = null; tokenShown = false;
+    clearTimeout(tokenClearTimer);
+    sessionSettingsIds.clear(); sessionRolePickerIds.clear(); sessionPermsIds.clear(); historySaveWarned = false;
     sessionsSig = ''; sessionsReqSeq++;
     stopSessionsPolling();
     localStorage.removeItem('zibSession');
@@ -1623,19 +1924,27 @@ function clearSession() {
 
 
 function getHistory() {
-    return authUser ? authHistory : JSON.parse(localStorage.getItem('zibHistory') || '[]');
+    if (authUser && denyHistory()) return [];
+    if (authUser) return authHistory;
+    try {
+        const stored = JSON.parse(localStorage.getItem('zibHistory') || '[]');
+        if (Array.isArray(stored)) return stored.filter(Boolean);
+    } catch { }
+    return [];
 }
 
 function renderHistory() {
     const slider = document.getElementById('home-history-slider');
     const history = getHistory();
 
-    if (history.length === 0) {
+    if (authUser && denyHistory()) {
+        slider.innerHTML = `<div class="text-sm text-m3-outline py-6 px-4 bg-m3-surfaceContainerLow rounded-2xl w-full border border-m3-outlineVariant/20 border-dashed text-center"><i class="fa-solid fa-eye-slash mr-2 text-m3-primary"></i>Просмотр истории отключён для этого сеанса.</div>`;
+    } else if (history.length === 0) {
         slider.innerHTML = `<div class="text-sm text-m3-outline py-6 px-4 bg-m3-surfaceContainerLow rounded-2xl w-full border border-m3-outlineVariant/20 border-dashed text-center">Вы еще ничего не смотрели. История пуста.</div>`;
     } else {
         slider.innerHTML = history.map(movie => createMovieCard(movie, true, { removable: true })).join('');
     }
-    if (currentActiveTab === 'profile') renderProfileView();
+    if (currentActiveTab === 'profile' && !sessionSettingsIds.size) renderProfileView();
 }
 
 function addToHistory(movieData) {
@@ -1643,22 +1952,41 @@ function addToHistory(movieData) {
     if (!slim) return;
     movieRegistry.set(String(slim.kinopoiskId), slim);
 
+    if (authUser && denyHistorySave()) {
+        if (!historySaveWarned) {
+            historySaveWarned = true;
+            showToast('История не сохраняется для этого сеанса.');
+        }
+        return;
+    }
+
     const list = getHistory().filter(m => (m.kinopoiskId || m.filmId) != slim.kinopoiskId);
     list.unshift(slim);
     if (list.length > HISTORY_LIMIT) list.length = HISTORY_LIMIT;
 
     if (authUser) {
-        authHistory = list;
-        saveAuthCache();
+        if (!denyHistory()) {
+            authHistory = list;
+            saveAuthCache();
+        }
         apiFetch('/api/history', { method: 'POST', body: { movie: slim } })
             .catch(e => showToast('История не синхронизирована: ' + e.message));
     } else {
         localStorage.setItem('zibHistory', JSON.stringify(list));
     }
     renderHistory();
+    if (currentActiveTab === 'collections' && collectionsTab === 'recommendations') renderCollections();
 }
 
 function clearHistory() {
+    if (authUser && denyHistory()) {
+        showToast('Просмотр истории отключён для этого сеанса.');
+        return;
+    }
+    if (authUser && denyHistoryDelete()) {
+        showToast('Удаление истории запрещено для этого сеанса.');
+        return;
+    }
     if (authUser && !canEdit()) {
         showToast('Гостям нельзя очищать историю. Попросите администратора изменить роль сеанса.');
         return;
@@ -1673,11 +2001,20 @@ function clearHistory() {
         localStorage.removeItem('zibHistory');
     }
     renderHistory();
+    if (currentActiveTab === 'collections' && collectionsTab === 'recommendations') renderCollections();
 }
 
 
 function removeFromHistory(id, btn) {
     id = String(id);
+    if (authUser && denyHistory()) {
+        showToast('Просмотр истории отключён для этого сеанса.');
+        return;
+    }
+    if (authUser && denyHistoryDelete()) {
+        showToast('Удаление истории запрещено для этого сеанса.');
+        return;
+    }
     if (authUser && !canEdit()) {
         showToast('Гостям нельзя убирать фильмы из истории.');
         return;
@@ -1691,6 +2028,7 @@ function removeFromHistory(id, btn) {
     } else {
         localStorage.setItem('zibHistory', JSON.stringify(list));
     }
+    if (currentActiveTab === 'collections' && collectionsTab === 'recommendations') renderCollections();
 
     const slider = document.getElementById('home-history-slider');
     const card = btn && btn.closest('[data-mid]');
@@ -1728,6 +2066,7 @@ function refreshAllFavUI() {
 function updatePlayerFavBtn(animate = false) {
     const btn = document.getElementById('player-fav-btn');
     if (!btn) return;
+    btn.classList.toggle('hidden', denyFavoritesEdit());
     const isFav = activeMovieId && favIds.has(String(activeMovieId));
     const icon = btn.querySelector('i');
     icon.className = (isFav ? 'fa-solid text-rose-400' : 'fa-regular') + ' fa-heart';
@@ -1739,11 +2078,13 @@ function toggleFavorite(id) {
     id = String(id || '');
     if (!/^\d+$/.test(id)) return;
 
-    if (!authUser) {
-        showToast('Войдите в профиль, чтобы сохранять избранное.', {
-            label: 'Войти',
-            fn: () => { stopPlayer(); switchNavTab('profile'); }
-        });
+    if (denyFavorites()) {
+        showToast('Избранное отключено для этого сеанса.');
+        return;
+    }
+
+    if (denyFavoritesEdit()) {
+        showToast('Изменение избранного запрещено для этого сеанса.');
         return;
     }
 
@@ -1752,34 +2093,50 @@ function toggleFavorite(id) {
         return;
     }
 
-    const wasFav = favIds.has(id);
-    const snapshot = favorites.slice();
-
-    if (wasFav) {
-        favorites = favorites.filter(m => String(m.kinopoiskId) !== id);
-        favIds.delete(id);
-        removeFromFavoritesGrid(id);
-    } else {
-        const movie = movieRegistry.get(id) || { kinopoiskId: Number(id), nameRu: 'Фильм #' + id };
-        favorites.unshift(movie);
-        favIds.add(id);
+    const token = authUser ? authToken : null;
+    const editKey = token && `${token}:${id}`;
+    if (pendingFavoriteEdits.has(editKey)) return;
+    const list = authUser ? favorites : getLocalFavorites();
+    const index = list.findIndex(movie => movieIdOf(movie) === id);
+    const movie = list[index] || movieRegistry.get(id) || { kinopoiskId: Number(id), nameRu: 'Фильм #' + id };
+    const wasFav = index !== -1;
+    const next = wasFav ? list.filter(movie => movieIdOf(movie) !== id) : [movie, ...list];
+    if (!authUser) {
+        try {
+            localStorage.setItem(LOCAL_FAVORITES_KEY, JSON.stringify(next));
+        } catch {
+            showToast('Не удалось сохранить избранное в этом браузере.');
+            return;
+        }
     }
+
+    favorites = next;
+    favIds = new Set(favorites.map(movieIdOf));
     updateFavUI(id);
     saveAuthCache();
     if (currentActiveTab === 'profile') renderProfileView();
+    if (currentActiveTab === 'collections') {
+        if (wasFav && collectionsTab === 'favorites') removeFromFavoritesGrid(id);
+        else renderCollections();
+    }
+    if (!authUser) return;
 
+    pendingFavoriteEdits.add(editKey);
     const req = wasFav
         ? apiFetch('/api/favorites/' + id, { method: 'DELETE' })
-        : apiFetch('/api/favorites', { method: 'POST', body: { movie: movieRegistry.get(id) || { kinopoiskId: Number(id), nameRu: 'Фильм #' + id } } });
+        : apiFetch('/api/favorites', { method: 'POST', body: { movie } });
 
     req.catch(e => {
-        favorites = snapshot;
-        favIds = new Set(favorites.map(m => String(m.kinopoiskId)));
+        if (token !== authToken || !authUser || denyFavorites()) return;
+        favorites = favorites.filter(movie => movieIdOf(movie) !== id);
+        if (wasFav) favorites.splice(index, 0, movie);
+        favIds = new Set(favorites.map(movieIdOf));
         updateFavUI(id);
         saveAuthCache();
+        if (currentActiveTab === 'profile') renderProfileView();
         if (currentActiveTab === 'collections') renderCollections();
         showToast('Не удалось сохранить: ' + e.message);
-    });
+    }).finally(() => pendingFavoriteEdits.delete(editKey));
 }
 
 
@@ -1804,15 +2161,6 @@ function renderFavoritesTab() {
     const count = document.getElementById('favorites-count');
     if (!grid) return;
 
-    if (!authUser) {
-        count.textContent = '—';
-        grid.innerHTML = `<div class="col-span-full text-center py-12 px-6 bg-m3-surfaceContainerLow rounded-3xl border border-m3-outlineVariant/20 border-dashed space-y-3">
-            <i class="fa-solid fa-user-lock text-3xl text-m3-outline"></i>
-            <p class="text-sm text-m3-secondary">Войдите в профиль, чтобы сохранять избранное и видеть его здесь.</p>
-            <button onclick="switchNavTab('profile')" class="px-5 py-2 rounded-full bg-m3-primary text-m3-onPrimary text-sm font-bold cursor-pointer">Открыть профиль</button>
-        </div>`;
-        return;
-    }
     count.textContent = favorites.length;
     if (!favorites.length) {
         grid.innerHTML = `<div class="col-span-full text-center py-12 px-6 bg-m3-surfaceContainerLow rounded-3xl border border-m3-outlineVariant/20 border-dashed space-y-2">
@@ -1825,6 +2173,20 @@ function renderFavoritesTab() {
     observeForMeta(grid);
 }
 
+window.addEventListener('storage', e => {
+    if (authUser) return;
+    if (e.key === LOCAL_FAVORITES_KEY) {
+        favorites = getLocalFavorites();
+        favIds = new Set(favorites.map(movieIdOf));
+        refreshAllFavUI();
+        updatePlayerFavBtn();
+        if (currentActiveTab === 'collections') renderCollections();
+    } else if (e.key === 'zibHistory') {
+        renderHistory();
+        if (currentActiveTab === 'collections' && collectionsTab === 'recommendations') renderCollections();
+    }
+});
+
 
 function fmtDate(iso) {
     const d = new Date(iso);
@@ -1835,7 +2197,9 @@ let profileRenderedKind = null;
 let profileNickname = '';
 let profileTokenInput = '';
 let tokenReveal = null;
+let tokenShown = false;
 let tokenRevealTimer = null;
+let tokenClearTimer = null;
 
 function renderProfileView() {
     const box = document.getElementById('profile-content');
@@ -1867,18 +2231,37 @@ function renderProfileView() {
 
 
     if (kind === 'account') {
-        const hist = getHistory().length;
+        const histHidden = denyHistory();
+        const favHidden = denyFavorites();
+        const hist = histHidden ? '—' : getHistory().length;
         const meta = [fmtDate(authUser.createdAt) && 'Создан ' + fmtDate(authUser.createdAt), authUser.createdOn].filter(Boolean).join(' · ');
+        const limits = [];
+        if (histHidden) limits.push('Просмотр истории отключён для этого сеанса.');
+        if (denyHistorySave()) limits.push('Новые просмотры не сохраняются в историю.');
+        if (denyHistoryDelete()) limits.push('Удаление истории запрещено для этого сеанса.');
+        if (favHidden) limits.push('Избранное и лайки отключены для этого сеанса.');
+        else if (denyFavoritesEdit()) limits.push('Изменение избранного запрещено для этого сеанса.');
+        const limitsNote = limits.length ? `<div class="flex gap-3 p-4 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
+                <i class="fa-solid fa-sliders text-m3-primary mt-0.5"></i>
+                <p class="text-xs text-m3-secondary leading-relaxed">${limits.map(esc).join('<br>')}</p>
+            </div>` : '';
         const guestNote = authRole() === 'guest' ? `<div class="flex gap-3 p-4 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
                 <i class="fa-solid fa-lock text-m3-primary mt-0.5"></i>
                 <p class="text-xs text-m3-secondary leading-relaxed">Роль «Гость»: можно смотреть историю и избранное, а просмотры сохраняются автоматически. Ставить лайки и очищать историю может пользователь или администратор.</p>
             </div>` : '';
+        const favCard = favHidden ? `<div class="text-left rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20 p-4">
+                <div class="text-2xl font-bold text-m3-onSurface">—</div>
+                <div class="text-xs text-m3-outline mt-0.5"><i class="fa-solid fa-heart-crack mr-1 text-m3-primary"></i>Избранное скрыто</div>
+            </div>` : `<button onclick="switchNavTab('collections')" class="text-left rounded-2xl bg-m3-surfaceContainerLow hover:bg-m3-surfaceContainerHigh border border-m3-outlineVariant/20 p-4 cursor-pointer">
+                <div class="text-2xl font-bold text-m3-onSurface">${favorites.length}</div>
+                <div class="text-xs text-m3-outline mt-0.5"><i class="fa-solid fa-heart mr-1 text-m3-primary"></i>В избранном</div>
+            </button>`;
         const tokenBlock = sessionsCanManage ? `<div class="space-y-2">
                 <div class="text-xs font-bold text-m3-outline uppercase tracking-wider">Токен для входа</div>
                 <div class="flex items-center gap-2">
-                    <div class="flex-1 min-w-0 px-4 py-3 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/30 font-mono text-xs sm:text-sm text-m3-secondary break-all select-all">${tokenReveal ? esc(tokenReveal) : '••••••••••••••••••••••••••••••••'}</div>
-                    <button onclick="toggleTokenReveal()" title="Показать / скрыть" class="w-11 h-11 shrink-0 rounded-full bg-m3-surfaceContainerHigh hover:bg-m3-surfaceContainerHighest text-m3-onSurface cursor-pointer"><i class="fa-solid ${tokenReveal ? 'fa-eye-slash' : 'fa-eye'}"></i></button>
-                    <button onclick="copyProfileToken()" title="Скопировать токен" class="w-11 h-11 shrink-0 rounded-full bg-m3-primaryContainer hover:opacity-90 text-m3-onPrimaryContainer cursor-pointer"><i class="fa-regular fa-copy"></i></button>
+                    <div class="token-value flex-1 min-w-0 px-4 py-3 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/30 font-mono text-xs sm:text-sm text-m3-secondary break-all select-all${tokenReveal && tokenShown && !denyTokenView() ? '' : ' is-masked'}${denyTokenView() ? ' is-locked' : ''}" data-token-box onmouseenter="tokenHover(true, this)" onmouseleave="tokenHover(false, this)" onclick="tokenTap(this)" title="${denyTokenView() ? 'Показ токена запрещён для этого сеанса' : 'Наведите курсор или нажмите, чтобы показать токен'}"><span class="token-real">${tokenReveal && tokenShown && !denyTokenView() ? esc(tokenReveal) : '•'.repeat(64)}</span><span class="token-mask" aria-hidden="true">${'•'.repeat(64)}</span></div>
+                    ${denyTokenView() ? '' : `<button onclick="copyProfileToken()" title="Скопировать токен" class="token-copy-btn w-11 h-11 shrink-0 rounded-full bg-m3-primaryContainer hover:opacity-90 text-m3-onPrimaryContainer cursor-pointer"><i class="fa-regular fa-copy"></i></button>`}
+                    ${denyTokenView() || denyTokenChange() ? '' : `<button onclick="changeAccountToken()" title="Сменить токен" class="w-11 h-11 shrink-0 rounded-full bg-m3-surfaceContainerHigh hover:bg-m3-surfaceContainerHighest text-m3-onSurface cursor-pointer"><i class="fa-solid fa-arrows-rotate"></i></button>`}
                 </div>
             </div>` : '';
         box.innerHTML = `<div class="${card} ${enter} space-y-6">
@@ -1895,18 +2278,17 @@ function renderProfileView() {
             <div class="grid grid-cols-2 gap-3">
                 <div class="rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20 p-4">
                     <div class="text-2xl font-bold text-m3-onSurface">${hist}</div>
-                    <div class="text-xs text-m3-outline mt-0.5"><i class="fa-solid fa-clock-rotate-left mr-1"></i>В истории</div>
+                    <div class="text-xs text-m3-outline mt-0.5"><i class="fa-solid fa-clock-rotate-left mr-1"></i>${histHidden ? 'История скрыта' : 'В истории'}</div>
                 </div>
-                <button onclick="switchNavTab('collections')" class="text-left rounded-2xl bg-m3-surfaceContainerLow hover:bg-m3-surfaceContainerHigh border border-m3-outlineVariant/20 p-4 cursor-pointer">
-                    <div class="text-2xl font-bold text-m3-onSurface">${favorites.length}</div>
-                    <div class="text-xs text-m3-outline mt-0.5"><i class="fa-solid fa-heart mr-1 text-m3-primary"></i>В избранном</div>
-                </button>
+                ${favCard}
             </div>
+            ${limitsNote}
             ${guestNote}
             ${tokenBlock}
             ${renderSessionsBlock()}
             <button onclick="profileLogout()" class="w-full px-5 py-3 rounded-full bg-m3-surfaceContainerHigh hover:bg-m3-surfaceContainerHighest text-red-300 text-sm font-bold border border-m3-outlineVariant/40 cursor-pointer"><i class="fa-solid fa-right-from-bracket mr-2"></i>Выйти из аккаунта</button>
         </div>`;
+        syncAllSessionSwitches();
         return;
     }
 
@@ -1964,21 +2346,247 @@ async function fetchAccountToken() {
     return data.token;
 }
 
-async function toggleTokenReveal() {
-    if (tokenReveal) { tokenReveal = null; clearTimeout(tokenRevealTimer); return renderProfileView(); }
+function tokenValueEl() {
+    return document.querySelector('#profile-content .token-value');
+}
+
+// setTokenVisual переключает вид токена без перерисовки страницы:
+// скрытый — размытые точки, показанный — токен с плавным снятием блюра.
+function setTokenVisual(revealed) {
+    const box = tokenValueEl();
+    if (!box) return;
+    const show = !!(revealed && tokenReveal) && !denyTokenView();
+    tokenShown = show;
+    const real = box.querySelector('.token-real');
+    // При скрытии не подменяем токен точками сразу: слой с токеном плавно уходит
+    // в блюр, а точки проявляются поверх него. Текст очищаем после анимации.
+    if (show && real) real.textContent = tokenReveal;
+    box.classList.toggle('is-masked', !show);
+    box.classList.toggle('is-locked', denyTokenView());
+    clearTimeout(tokenClearTimer);
+    if (!show) {
+        tokenClearTimer = setTimeout(() => {
+            const current = tokenValueEl();
+            if (!current || !current.classList.contains('is-masked')) return;
+            const r = current.querySelector('.token-real');
+            if (r) r.textContent = '•'.repeat(64);
+        }, 420);
+    }
+}
+
+function startTokenRevealTimer(ms) {
+    clearTimeout(tokenRevealTimer);
+    tokenRevealTimer = setTimeout(() => {
+        tokenReveal = null;
+        tokenShown = false;
+        if (currentActiveTab !== 'profile') return;
+        if (tokenValueEl()) setTokenVisual(false);
+        else renderProfileView();
+    }, ms);
+}
+
+let tokenFetching = false;
+
+// tokenHover показывает токен при наведении и прячет, когда курсор ушёл.
+async function tokenHover(show, el) {
+    if (!show) {
+        if (el) el.dataset.tokenHover = '0';
+        setTokenVisual(false);
+        return;
+    }
+    if (denyTokenView()) return;
+    if (el) el.dataset.tokenHover = '1';
+    if (tokenFetching) return;
+    tokenFetching = true;
     try {
         tokenReveal = await fetchAccountToken();
-        clearTimeout(tokenRevealTimer);
-        tokenRevealTimer = setTimeout(() => { tokenReveal = null; if (currentActiveTab === 'profile') renderProfileView(); }, 30000);
-        renderProfileView();
-    } catch (e) { showToast(e.message); }
+        startTokenRevealTimer(30000);
+    } catch (e) {
+        showToast(e.message);
+        return;
+    } finally {
+        tokenFetching = false;
+    }
+    if (!el || el.dataset.tokenHover === '1') setTokenVisual(true);
+}
+
+// tokenTap показывает токен по нажатию на сенсорных экранах (там нет наведения).
+function tokenTap(el) {
+    if (!window.matchMedia('(hover: none)').matches) return;
+    tokenHover(el.classList.contains('is-masked'), el);
 }
 
 async function copyProfileToken() {
+    if (denyTokenView()) { showToast('Показ токена запрещён для этого сеанса.'); return; }
     try {
-        const t = tokenReveal || await fetchAccountToken();
-        showToast(await copyText(t) ? 'Токен скопирован.' : 'Не удалось скопировать. Нажмите на глаз и скопируйте вручную.');
+        const t = await fetchAccountToken();
+        const ok = await copyText(t);
+        if (ok) flashCopyButton();
+        showToast(ok ? 'Токен скопирован.' : 'Не удалось скопировать. Наведите на токен и скопируйте вручную.');
     } catch (e) { showToast(e.message); }
+}
+
+// flashCopyButton: круг кнопки копирования превращается в скруглённый квадрат (M3 expressive).
+function flashCopyButton() {
+    const btn = document.querySelector('.token-copy-btn');
+    if (!btn) return;
+    const icon = btn.querySelector('i');
+    btn.classList.add('is-copied');
+    if (icon) icon.className = 'fa-solid fa-check';
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+        btn.classList.remove('is-copied');
+        if (icon) icon.className = 'fa-regular fa-copy';
+    }, 1100);
+}
+
+// changeAccountToken выпускает новый токен входа. Старый сразу перестаёт работать.
+async function changeAccountToken() {
+    if (!sessionsCanManage || denyTokenView() || denyTokenChange()) return;
+    if (!confirm('Сменить токен входа? Старый токен перестанет работать. Все текущие сеансы останутся в аккаунте.')) return;
+    try {
+        const data = await apiFetch('/api/token', { method: 'POST' });
+        tokenReveal = data.token;
+        tokenShown = true;
+        startTokenRevealTimer(60000);
+        renderProfileView();
+        showToast('Токен изменён. Сохраните новый токен.');
+    } catch (e) { showToast(e.message); }
+}
+
+const TOKEN_ROTATION_INTERVALS = [
+    ...Array.from({ length: 24 }, (_, i) => i + 1),
+    ...Array.from({ length: 29 }, (_, i) => (i + 2) * 24)
+];
+let tokenRotationState = null;
+let tokenRotationRequest = 0;
+let tokenRotationSaving = false;
+
+function initTokenRotationWave() {
+    const slider = document.getElementById('token-rotation-interval');
+    const control = slider.parentElement;
+    const wave = control.querySelector('.token-rotation-wave');
+    const path = wave.querySelector('path');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let pointer = null;
+    let frame = 0, last = 0, amplitude = 0, phase = 0;
+
+    function draw(now) {
+        const dt = last ? Math.min(now - last, 32) : 16;
+        last = now;
+        const dragging = pointer !== null && !slider.disabled;
+        const target = dragging ? 1 : 0;
+        amplitude = reducedMotion.matches ? target : amplitude + (target - amplitude) * (1 - Math.exp(-dt / 65));
+        if (!dragging && amplitude < .01) {
+            control.classList.remove('is-waving');
+            frame = last = amplitude = 0;
+            return;
+        }
+
+        if (!reducedMotion.matches) phase = (phase - dt * .013) % (2 * Math.PI);
+        const length = wave.getBoundingClientRect().width * slider.valueAsNumber / Number(slider.max);
+        const segments = Math.ceil(length);
+        const tailWavelength = 80;
+        const headWavelength = 64;
+        const wavelengthDrop = tailWavelength - headWavelength;
+        let line = 'M0 14';
+        for (let i = 1; i <= segments; i++) {
+            const x = length * i / segments;
+            const remaining = length - x;
+            const nearThumb = Math.max(0, 1 - remaining / 48);
+            const envelope = Math.min(1, x / 8, remaining / 8) * (1 - .5 * nearThumb);
+            // Сокращаем длину волны по всей змейке, сохраняя непрерывное движение.
+            const cycles = -length / wavelengthDrop * Math.log1p(-wavelengthDrop * x / (tailWavelength * length));
+            const angle = cycles * 2 * Math.PI + phase;
+            const y = 14 + Math.sin(angle) * 7 * amplitude * envelope;
+            line += `L${x.toFixed(2)} ${y.toFixed(2)}`;
+        }
+        path.setAttribute('d', line);
+        control.classList.add('is-waving');
+        frame = requestAnimationFrame(draw);
+    }
+
+    slider.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || pointer !== null) return;
+        pointer = e.pointerId;
+        if (!frame) frame = requestAnimationFrame(draw);
+    });
+    const release = e => { if (pointer === e.pointerId) pointer = null; };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', () => { pointer = null; });
+}
+
+function canConfigureTokenRotation() {
+    return !!authUser && authRole() === 'admin' && !denyTokenView() && !denyTokenChange();
+}
+
+function updateTokenRotationSlider() {
+    const slider = document.getElementById('token-rotation-interval');
+    const hours = TOKEN_ROTATION_INTERVALS[slider.valueAsNumber];
+    const label = hours <= 24 ? `${hours} ч` : `${hours / 24} дн.`;
+    slider.setAttribute('aria-valuetext', label);
+    slider.parentElement.style.setProperty('--rotation-progress', `${100 * slider.valueAsNumber / Number(slider.max)}%`);
+    document.getElementById('token-rotation-value').value = label;
+}
+
+function renderTokenRotation(message) {
+    const panel = document.getElementById('token-rotation-settings');
+    const allowed = canConfigureTokenRotation();
+    panel.classList.toggle('hidden', !allowed);
+    if (!allowed) return;
+
+    const state = tokenRotationState;
+    const toggle = document.getElementById('token-rotation-toggle');
+    const slider = document.getElementById('token-rotation-interval');
+    toggle.disabled = slider.disabled = !state || tokenRotationSaving;
+    toggle.setAttribute('aria-checked', String(!!state?.enabled));
+    slider.value = Math.max(0, TOKEN_ROTATION_INTERVALS.indexOf(state?.hours ?? 24));
+    updateTokenRotationSlider();
+
+    let status = 'Автосмена выключена.';
+    if (state?.nextAt) {
+        const next = new Date(state.nextAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+        status = `Следующая смена: ${next}`;
+    }
+    document.getElementById('token-rotation-status').textContent = message ?? (state ? status : 'Загружаем расписание…');
+}
+
+async function loadTokenRotation() {
+    if (!canConfigureTokenRotation() || tokenRotationSaving) return;
+    const request = ++tokenRotationRequest;
+    const token = authToken;
+    try {
+        const state = await apiFetch('/api/token/rotation');
+        if (request !== tokenRotationRequest || token !== authToken) return;
+        tokenRotationState = state;
+        renderTokenRotation();
+    } catch (e) {
+        if (request === tokenRotationRequest && token === authToken) renderTokenRotation(e.message);
+    }
+}
+
+async function saveTokenRotation(toggle = false) {
+    if (!canConfigureTokenRotation() || !tokenRotationState || tokenRotationSaving) return;
+    const slider = document.getElementById('token-rotation-interval');
+    const hours = TOKEN_ROTATION_INTERVALS[slider.valueAsNumber];
+    const enabled = toggle ? !tokenRotationState.enabled : tokenRotationState.enabled;
+    if (hours === tokenRotationState.hours && enabled === tokenRotationState.enabled) return;
+
+    ++tokenRotationRequest;
+    const token = authToken;
+    tokenRotationSaving = true;
+    slider.disabled = document.getElementById('token-rotation-toggle').disabled = true;
+    try {
+        const state = await apiFetch('/api/token/rotation', { method: 'POST', body: { enabled, hours } });
+        if (token === authToken) tokenRotationState = state;
+    } catch (e) {
+        if (token === authToken) showToast(e.message);
+    } finally {
+        tokenRotationSaving = false;
+        renderTokenRotation();
+        if (token !== authToken && currentActiveTab === 'settings') loadTokenRotation();
+    }
 }
 
 
@@ -1999,6 +2607,153 @@ function osIcon(os) {
     return ({ Windows: 'fa-brands fa-windows', macOS: 'fa-brands fa-apple', iOS: 'fa-brands fa-apple', Android: 'fa-brands fa-android', Linux: 'fa-brands fa-linux', ChromeOS: 'fa-brands fa-chrome' })[os] || 'fa-solid fa-globe';
 }
 
+function sessionToggle(key, title, hint, on) {
+    return `<div class="flex items-center justify-between gap-3 py-1">
+        <div class="min-w-0">
+            <div class="text-xs font-bold text-m3-onSurface">${title}</div>
+            <div class="text-[10px] text-m3-outline">${hint}</div>
+        </div>
+        <button type="button" role="switch" aria-checked="${on ? 'true' : 'false'}" data-set-switch="${key}" onclick="onSessionSwitch(this)" class="zib-switch shrink-0"></button>
+    </div>`;
+}
+
+function sessionRowOf(el) {
+    return el ? el.closest('[data-session]') : null;
+}
+
+function sessionSwitch(row, key) {
+    return row ? row.querySelector('[data-set-switch="' + key + '"]') : null;
+}
+
+function sessionSwitchOn(row, key) {
+    const b = sessionSwitch(row, key);
+    return !!(b && b.getAttribute('aria-checked') === 'true');
+}
+
+function setSessionSwitch(row, key, on) {
+    const b = sessionSwitch(row, key);
+    if (b) b.setAttribute('aria-checked', on ? 'true' : 'false');
+}
+
+// Смена токена недоступна, пока выключен показ токена.
+function syncSessionSwitchDeps(row) {
+    const fe = sessionSwitch(row, 'favoritesEdit');
+    if (fe) {
+        const allowed = sessionSwitchOn(row, 'favorites');
+        if (!allowed) fe.setAttribute('aria-checked', 'false');
+        fe.classList.toggle('is-disabled', !allowed);
+        fe.setAttribute('aria-disabled', allowed ? 'false' : 'true');
+        fe.title = allowed ? '' : 'Сначала разрешите просмотр избранного';
+    }
+    const tc = sessionSwitch(row, 'tokenChange');
+    if (!tc) return;
+    const allowed = sessionSwitchOn(row, 'tokenView');
+    if (!allowed) tc.setAttribute('aria-checked', 'false');
+    tc.classList.toggle('is-disabled', !allowed);
+    tc.setAttribute('aria-disabled', allowed ? 'false' : 'true');
+    tc.title = allowed ? '' : 'Сначала разрешите показ токена';
+}
+
+function sessionDeniedList(row) {
+    const out = [];
+    if (!sessionSwitchOn(row, 'favorites')) out.push('избранное');
+    if (!sessionSwitchOn(row, 'favoritesEdit')) out.push('изменение избранного');
+    if (!sessionSwitchOn(row, 'history')) out.push('история');
+    if (!sessionSwitchOn(row, 'historySave')) out.push('сохранение');
+    if (!sessionSwitchOn(row, 'historyDelete')) out.push('удаление');
+    if (!sessionSwitchOn(row, 'tokenView')) out.push('показ токена');
+    if (!sessionSwitchOn(row, 'tokenChange')) out.push('смена токена');
+    return out;
+}
+
+function updateSessionSummary(row) {
+    const roleEl = row.querySelector('[data-set-role]');
+    const role = roleEl ? roleEl.value : 'user';
+    const nameEl = row.querySelector('.session-role-name');
+    if (nameEl) nameEl.textContent = ROLE_LABELS[role] || role;
+    const permEl = row.querySelector('.session-role-perm');
+    if (permEl) {
+        const denied = sessionDeniedList(row);
+        permEl.textContent = denied.length ? 'Запрещено: ' + denied.join(', ') : 'Всё разрешено';
+    }
+    row.querySelectorAll('[data-role-option]').forEach(b => {
+        b.setAttribute('aria-checked', b.dataset.roleOption === role ? 'true' : 'false');
+    });
+}
+
+function applySessionRolePreset(row, role) {
+    const preset = ROLE_PRESETS[role];
+    if (!preset) return;
+    Object.keys(preset).forEach(k => setSessionSwitch(row, k, preset[k]));
+    syncSessionSwitchDeps(row);
+    updateSessionSummary(row);
+}
+
+function onSessionSwitch(btn) {
+    const row = sessionRowOf(btn);
+    const key = btn.dataset.setSwitch;
+    if (!row || !key) return;
+    if (key === 'tokenChange' && !sessionSwitchOn(row, 'tokenView')) return;
+    if (key === 'favoritesEdit' && !sessionSwitchOn(row, 'favorites')) return;
+    const on = btn.getAttribute('aria-checked') !== 'true';
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (key === 'tokenView' && !on) setSessionSwitch(row, 'tokenChange', false);
+    if (key === 'favorites' && !on) setSessionSwitch(row, 'favoritesEdit', false);
+    syncSessionSwitchDeps(row);
+    updateSessionSummary(row);
+}
+
+function selectSessionRole(btn) {
+    const row = sessionRowOf(btn);
+    if (!row) return;
+    const role = btn.dataset.roleOption;
+    const input = row.querySelector('[data-set-role]');
+    if (input) input.value = role;
+    applySessionRolePreset(row, role);
+}
+
+function closeSessionPerms(row) {
+    const btn = row.querySelector('.session-perms-toggle');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    const editor = row.querySelector('.session-perms-editor');
+    if (editor) editor.classList.remove('is-open');
+    if (row.dataset.session) sessionPermsIds.delete(row.dataset.session);
+}
+
+function toggleSessionRolePicker(btn) {
+    const row = sessionRowOf(btn);
+    if (!row) return;
+    const id = row.dataset.session;
+    const open = !sessionRolePickerIds.has(id);
+    if (open) sessionRolePickerIds.add(id); else sessionRolePickerIds.delete(id);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const picker = row.querySelector('.session-role-picker');
+    if (picker) picker.classList.toggle('is-open', open);
+    if (open) closeSessionPerms(row);
+}
+
+function toggleSessionPermsEditor(btn) {
+    const row = sessionRowOf(btn);
+    if (!row) return;
+    const id = row.dataset.session;
+    const open = !sessionPermsIds.has(id);
+    if (open) sessionPermsIds.add(id); else sessionPermsIds.delete(id);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const editor = row.querySelector('.session-perms-editor');
+    if (editor) editor.classList.toggle('is-open', open);
+    if (open) {
+        sessionRolePickerIds.delete(id);
+        const summary = row.querySelector('.session-role-summary');
+        if (summary) summary.setAttribute('aria-expanded', 'false');
+        const picker = row.querySelector('.session-role-picker');
+        if (picker) picker.classList.remove('is-open');
+    }
+}
+
+function syncAllSessionSwitches() {
+    document.querySelectorAll('[data-session]').forEach(syncSessionSwitchDeps);
+}
+
 function renderSessionsBlock() {
     let body;
     if (sessionsState === 'loading' && !sessionsList.length) {
@@ -2009,29 +2764,89 @@ function renderSessionsBlock() {
         body = sessionsList.map(s => {
             const role = s.role || 'user';
             const roleLabel = ROLE_LABELS[role] || role;
-            const roleBadge = sessionsCanManage ? `<span class="relative inline-flex items-center">
-                <select onchange="setSessionRole('${esc(s.id)}', this.value, this)" title="Изменить роль" class="appearance-none pl-2 pr-5 py-0.5 rounded-full bg-m3-surfaceContainerHighest hover:bg-m3-surfaceContainerHigh text-m3-onSurface text-[10px] font-bold leading-none cursor-pointer outline-none border border-transparent focus:border-m3-primary">
-                    <option value="admin"${role === 'admin' ? ' selected' : ''}>Администратор</option>
-                    <option value="user"${role === 'user' ? ' selected' : ''}>Пользователь</option>
-                    <option value="guest"${role === 'guest' ? ' selected' : ''}>Гость</option>
-                </select>
-                <i class="fa-solid fa-chevron-down absolute right-1.5 text-[8px] pointer-events-none text-m3-onSurface/70"></i>
-            </span>` : `<span class="px-2 py-0.5 rounded-full bg-m3-surfaceContainerHighest text-m3-onSurface text-[10px] font-bold">${esc(roleLabel)}</span>`;
+            const open = sessionSettingsIds.has(s.id);
+            const rolePickerOpen = sessionRolePickerIds.has(s.id);
+            const permsOpen = sessionPermsIds.has(s.id);
+            const roleBadge = sessionsCanManage ? `<button type="button" onclick="toggleSessionSettings('${esc(s.id)}')" title="Настройки сеанса" class="inline-flex items-center gap-1.5 px-2 py-0.5 ${open ? 'rounded-lg' : 'rounded-full'} transition-all duration-200 bg-m3-surfaceContainerHighest hover:bg-m3-surfaceContainerHigh text-m3-onSurface text-[10px] font-bold cursor-pointer border border-transparent focus:border-m3-primary">
+                <i class="fa-solid fa-sliders text-[9px] opacity-70"></i>${esc(roleLabel)}<i class="fa-solid fa-chevron-down text-[8px] session-chevron${open ? ' is-open' : ''}"></i>
+            </button>` : `<span class="px-2 py-0.5 rounded-full bg-m3-surfaceContainerHighest text-m3-onSurface text-[10px] font-bold">${esc(roleLabel)}</span>`;
             const badges = [
                 s.current ? '<span class="px-2 py-0.5 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer text-[10px] font-bold">Это устройство</span>' : '',
                 s.main ? '<span class="px-2 py-0.5 rounded-full bg-m3-primary text-m3-onPrimary text-[10px] font-bold"><i class="fa-solid fa-shield-halved mr-1"></i>Первый вход</span>' : '',
                 roleBadge
             ].join('');
-            const canDelete = sessionsCanManage && !s.current;
-            return `<div data-session="${esc(s.id)}" class="flex items-center gap-3 p-3 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
-                <div class="w-11 h-11 shrink-0 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center text-lg"><i class="${osIcon(s.os)}"></i></div>
-                <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span class="text-sm font-bold text-m3-onSurface">${esc(s.os)} · ${esc(s.browser)}</span>${badges}
-                    </div>
-                    <div class="text-[11px] text-m3-outline mt-0.5">${s.current ? 'Активен сейчас' : 'Активность: ' + esc(fmtAgo(s.lastSeen))} · вход ${esc(fmtDate(s.createdAt))} · IP ${esc(s.ipMask)}</div>
+            const title = s.name || (s.os + ' · ' + s.browser);
+            const metaLine = (s.name ? esc(s.os) + ' · ' + esc(s.browser) + ' · ' : '') + (s.current ? 'Активен сейчас' : 'Активность: ' + esc(fmtAgo(s.lastSeen))) + ' · вход ' + esc(fmtDate(s.createdAt)) + ' · IP ' + esc(s.ipMask);
+            const denied = [
+                s.denyFavorites && 'избранное',
+                s.denyHistory && 'история',
+                s.denyHistorySave && 'сохранение',
+                s.denyHistoryDelete && 'удаление',
+                s.denyTokenView && 'показ токена',
+                s.denyTokenChange && 'смена токена'
+            ].filter(Boolean);
+            const permSummary = denied.length ? 'Запрещено: ' + denied.join(', ') : 'Всё разрешено';
+            const panel = open ? `<div data-session-settings class="session-settings-panel"><div class="session-settings-inner space-y-3">
+                <div class="space-y-1.5">
+                    <label class="text-[10px] font-bold text-m3-outline uppercase tracking-wider">Название сеанса</label>
+                    <input data-set-name maxlength="32" value="${esc(s.name || '')}" placeholder="Например, Телевизор в зале" class="w-full px-3 py-2 rounded-xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/40 text-m3-onSurface text-sm outline-none focus:border-m3-primary transition-colors">
                 </div>
-                ${canDelete ? `<button onclick="deleteSession('${esc(s.id)}', this)" title="Завершить сеанс" class="w-10 h-10 shrink-0 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 transition-colors cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                <div class="space-y-1.5">
+                    <div class="text-[10px] font-bold text-m3-outline uppercase tracking-wider">Разрешения</div>
+                    <div class="session-role-card">
+                        <button type="button" aria-expanded="${permsOpen ? 'true' : 'false'}" onclick="toggleSessionPermsEditor(this)" title="Изменить разрешения" class="session-perms-toggle">
+                            <i class="fa-solid fa-sliders"></i>
+                        </button>
+                        <button type="button" aria-expanded="${rolePickerOpen ? 'true' : 'false'}" onclick="toggleSessionRolePicker(this)" title="Выбрать роль" class="session-role-summary">
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-m3-onSurface session-role-name">${esc(roleLabel)}</div>
+                                <div class="text-[10px] text-m3-outline leading-relaxed session-role-perm">${esc(permSummary)}</div>
+                            </div>
+                            <i class="fa-solid fa-chevron-down session-role-chevron shrink-0"></i>
+                        </button>
+                    </div>
+                    <div class="session-role-picker${rolePickerOpen ? ' is-open' : ''}">
+                        <div class="session-role-picker-inner">
+                            <input type="hidden" data-set-role value="${esc(role)}">
+                            ${['admin', 'user', 'guest'].map(r => `<button type="button" role="radio" aria-checked="${role === r ? 'true' : 'false'}" data-role-option="${r}" onclick="selectSessionRole(this)" class="session-role-option">
+                                <span class="session-role-radio" aria-hidden="true"></span>
+                                <span class="min-w-0">
+                                    <span class="block text-xs font-bold">${ROLE_LABELS[r]}</span>
+                                    <span class="block text-[10px] opacity-70">${ROLE_HINTS[r]}</span>
+                                </span>
+                            </button>`).join('')}
+                        </div>
+                    </div>
+                    <div class="session-perms-editor${permsOpen ? ' is-open' : ''}">
+                        <div class="session-perms-editor-inner space-y-2.5">
+                            ${sessionToggle('favorites', 'Просмотр избранного', 'Скрыть избранное и лайки', !s.denyFavorites)}
+                            ${sessionToggle('favoritesEdit', 'Изменение избранного', 'Добавлять и убирать фильмы', !s.denyFavoritesEdit)}
+                            ${sessionToggle('history', 'Просмотр истории', 'Скрыть историю просмотров', !s.denyHistory)}
+                            ${sessionToggle('historySave', 'Сохранение истории', 'Записывать новые просмотры', !s.denyHistorySave)}
+                            ${sessionToggle('historyDelete', 'Удаление истории', 'Очищать и убирать фильмы из истории', !s.denyHistoryDelete)}
+                            ${sessionToggle('tokenView', 'Показ токена', 'Разрешить показывать токен входа', !s.denyTokenView)}
+                            ${sessionToggle('tokenChange', 'Изменение токена', 'Сменить токен входа с этого устройства', !s.denyTokenChange)}
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button onclick="saveSessionSettings('${esc(s.id)}')" class="flex-1 px-4 py-2.5 rounded-full bg-m3-primary text-m3-onPrimary text-xs font-bold cursor-pointer">Сохранить</button>
+                    <button onclick="toggleSessionSettings('${esc(s.id)}')" class="px-4 py-2.5 rounded-full bg-m3-surfaceContainerHigh hover:bg-m3-surfaceContainerHighest text-m3-onSurface text-xs font-bold border border-m3-outlineVariant/40 cursor-pointer">Отмена</button>
+                </div>
+            </div></div>` : '';
+            const canDelete = sessionsCanManage && !s.current;
+            return `<div data-session="${esc(s.id)}" class="p-3 rounded-2xl bg-m3-surfaceContainerLow border border-m3-outlineVariant/20">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 shrink-0 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center text-lg"><i class="${osIcon(s.os)}"></i></div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span class="text-sm font-bold text-m3-onSurface">${esc(title)}</span>${badges}
+                        </div>
+                        <div class="text-[11px] text-m3-outline mt-0.5">${metaLine}</div>
+                    </div>
+                    ${canDelete ? `<button onclick="deleteSession('${esc(s.id)}', this)" title="Завершить сеанс" class="w-10 h-10 shrink-0 rounded-full bg-m3-surfaceContainerHigh hover:bg-red-500/20 text-red-300 transition-colors cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                </div>
+                ${panel}
             </div>`;
         }).join('');
     }
@@ -2061,11 +2876,38 @@ async function loadSessions({ silent = false } = {}) {
         if (seq !== sessionsReqSeq) return;
         sessionsList = data.sessions || [];
         sessionsCanManage = !!data.canManage;
+        const alive = new Set(sessionsList.map(s => s.id));
+        [...sessionSettingsIds].forEach(id => { if (!alive.has(id)) sessionSettingsIds.delete(id); });
+        [...sessionRolePickerIds].forEach(id => { if (!alive.has(id)) sessionRolePickerIds.delete(id); });
+        [...sessionPermsIds].forEach(id => { if (!alive.has(id)) sessionPermsIds.delete(id); });
         const me = sessionsList.find(s => s.current);
-        if (me && me.role && authUser && authUser.role !== me.role) {
+        if (me && authUser) {
+            const changed = authUser.role !== me.role
+                || !!authUser.denyFavorites !== !!me.denyFavorites
+                || !!authUser.denyFavoritesEdit !== !!me.denyFavoritesEdit
+                || !!authUser.denyHistory !== !!me.denyHistory
+                || !!authUser.denyHistorySave !== !!me.denyHistorySave
+                || !!authUser.denyHistoryDelete !== !!me.denyHistoryDelete
+                || !!authUser.denyTokenView !== !!me.denyTokenView
+                || !!authUser.denyTokenChange !== !!me.denyTokenChange;
             authUser.role = me.role;
-            saveAuthCache();
-            updateRoleControls();
+            authUser.denyFavorites = !!me.denyFavorites;
+            authUser.denyFavoritesEdit = !!me.denyFavoritesEdit;
+            authUser.denyHistory = !!me.denyHistory;
+            authUser.denyHistorySave = !!me.denyHistorySave;
+            authUser.denyHistoryDelete = !!me.denyHistoryDelete;
+            authUser.denyTokenView = !!me.denyTokenView;
+            authUser.denyTokenChange = !!me.denyTokenChange;
+            if (changed) {
+                if (authUser.denyHistory) authHistory = [];
+                if (authUser.denyFavorites) { favorites = []; favIds = new Set(); }
+                saveAuthCache();
+                updateRoleControls();
+                renderHistory();
+                refreshAllFavUI();
+                updatePlayerFavBtn();
+                if (currentActiveTab === 'collections') renderCollections();
+            }
         }
         sessionsState = 'idle';
     } catch (e) {
@@ -2075,7 +2917,18 @@ async function loadSessions({ silent = false } = {}) {
     const sig = JSON.stringify([sessionsState, sessionsCanManage, sessionsList]);
     if (sig !== sessionsSig) {
         sessionsSig = sig;
-        if (currentActiveTab === 'profile' && !freshToken) renderProfileView();
+        if (currentActiveTab === 'profile' && !freshToken) {
+            if (!sessionSettingsIds.size) {
+                renderProfileView();
+            } else {
+                // Панели открыты — сохраняем введённые значения, но убираем строки
+                // сеансов, которые больше не существуют (например, после удаления).
+                const alive = new Set(sessionsList.map(s => s.id));
+                document.querySelectorAll('[data-session]').forEach(r => {
+                    if (!alive.has(r.dataset.session)) r.remove();
+                });
+            }
+        }
     }
 }
 
@@ -2097,6 +2950,9 @@ async function deleteSession(id, btn) {
     if (!confirm('Завершить этот сеанс? Устройство будет разлогинено.')) return;
     try {
         await apiFetch('/api/sessions/' + id, { method: 'DELETE' });
+        sessionSettingsIds.delete(id);
+        sessionRolePickerIds.delete(id);
+        sessionPermsIds.delete(id);
         const row = btn && btn.closest('[data-session]');
         if (row) {
             row.style.maxHeight = row.offsetHeight + 'px';
@@ -2113,31 +2969,106 @@ async function deleteOtherSessions() {
     if (!confirm('Завершить все сеансы, кроме этого устройства?')) return;
     try {
         await apiFetch('/api/sessions', { method: 'DELETE' });
+        sessionSettingsIds.clear();
+        sessionRolePickerIds.clear();
+        sessionPermsIds.clear();
         showToast('Остальные сеансы завершены.');
     } catch (e) { showToast(e.message); }
     loadSessions();
 }
 
-async function setSessionRole(id, role, el) {
+// closeSessionSettingsPanel плавно закрывает панель и после анимации убирает её из разметки.
+function closeSessionSettingsPanel(id, after) {
+    const row = document.querySelector('[data-session="' + id + '"]');
+    const panel = row ? row.querySelector('[data-session-settings]') : null;
+    const chevron = row ? row.querySelector('.session-chevron') : null;
+    if (chevron) chevron.classList.remove('is-open');
+    sessionRolePickerIds.delete(id);
+    sessionPermsIds.delete(id);
+    const finish = () => {
+        sessionSettingsIds.delete(id);
+        if (after) after(); else renderProfileView();
+    };
+    if (!panel || panel.classList.contains('is-closing')) {
+        finish();
+        return;
+    }
+    panel.classList.add('is-closing');
+    let finished = false;
+    const close = () => {
+        if (finished) return;
+        finished = true;
+        panel.removeEventListener('animationend', onEnd);
+        finish();
+    };
+    const onEnd = (e) => { if (e.target === panel) close(); };
+    panel.addEventListener('animationend', onEnd);
+    setTimeout(close, 280);
+}
+
+function toggleSessionSettings(id) {
     if (!sessionsCanManage) return;
+    if (sessionSettingsIds.has(id)) {
+        closeSessionSettingsPanel(id);
+        return;
+    }
+    sessionSettingsIds.add(id);
+    renderProfileView();
+}
+
+async function saveSessionSettings(id) {
+    if (!sessionsCanManage) return;
+    const row = document.querySelector('[data-session="' + id + '"]');
+    if (!row) return;
+    const nameEl = row.querySelector('[data-set-name]');
+    const roleEl = row.querySelector('[data-set-role]');
+    const switches = {};
+    row.querySelectorAll('[data-set-switch]').forEach(b => { switches[b.dataset.setSwitch] = b.getAttribute('aria-checked') === 'true'; });
     try {
-        const data = await apiFetch('/api/sessions/' + id + '/role', { method: 'POST', body: { role } });
+        const data = await apiFetch('/api/sessions/' + id + '/settings', {
+            method: 'POST',
+            body: {
+                name: nameEl ? nameEl.value : '',
+                role: roleEl ? roleEl.value : '',
+                denyFavorites: !switches.favorites,
+                denyFavoritesEdit: !switches.favoritesEdit,
+                denyHistory: !switches.history,
+                denyHistorySave: !switches.historySave,
+                denyHistoryDelete: !switches.historyDelete,
+                denyTokenView: !switches.tokenView,
+                denyTokenChange: !switches.tokenChange
+            }
+        });
         sessionsList = data.sessions || [];
         sessionsCanManage = !!data.canManage;
         const me = sessionsList.find(s => s.current);
-        if (me && me.role && authUser) {
+        sessionsSig = JSON.stringify([sessionsState, sessionsCanManage, sessionsList]);
+        if (me && authUser) {
             authUser.role = me.role;
+            authUser.denyFavorites = !!me.denyFavorites;
+            authUser.denyFavoritesEdit = !!me.denyFavoritesEdit;
+            authUser.denyHistory = !!me.denyHistory;
+            authUser.denyHistorySave = !!me.denyHistorySave;
+            authUser.denyHistoryDelete = !!me.denyHistoryDelete;
+            authUser.denyTokenView = !!me.denyTokenView;
+            authUser.denyTokenChange = !!me.denyTokenChange;
+            if (authUser.denyHistory) authHistory = [];
+            if (authUser.denyFavorites) { favorites = []; favIds = new Set(); }
             saveAuthCache();
         }
-        sessionsSig = JSON.stringify([sessionsState, sessionsCanManage, sessionsList]);
-        if (el) el.blur();
-        showToast('Роль сеанса обновлена.');
+        if (me && me.id === id) {
+            try { applyAccount(await apiFetch('/api/me')); } catch {   }
+        }
         updateRoleControls();
-        renderProfileView();
+        renderHistory();
+        refreshAllFavUI();
+        updatePlayerFavBtn();
+        showToast('Настройки сеанса сохранены.');
+        closeSessionSettingsPanel(id);
+        if (currentActiveTab === 'collections') renderCollections();
     } catch (e) {
         showToast(e.message);
-        await loadSessions();
-        renderProfileView();
+        loadSessions();
     }
 }
 
@@ -2486,7 +3417,7 @@ async function runSearch(query, queryNorm, maxRequests) {
 }
 
 
-async function getPopularFallback(query) {
+async function loadPopularPool() {
     if (!popularPool.length) {
         if (!popularFallbackLoad) {
             popularFallbackLoad = fetch('https://kinopoiskapiunofficial.tech/api/v2.2/films/collections?type=TOP_POPULAR_ALL&page=1', { headers: API_HEADERS })
@@ -2497,7 +3428,11 @@ async function getPopularFallback(query) {
         }
         await popularFallbackLoad;
     }
+    return popularPool;
+}
 
+async function getPopularFallback(query) {
+    await loadPopularPool();
     const queryNorm = normalizeQuery(query);
     const queryWords = queryNorm.split(' ').filter(Boolean);
     const close = rankFilms(popularPool, queryNorm, queryWords, 0.35).map(item => item.film);
@@ -2655,7 +3590,8 @@ async function executeDirectSearch() {
 
 
 
-const RECOMMEND_SOURCES = 12;
+const RECOMMEND_LIKE_SOURCES = 7;
+const RECOMMEND_HISTORY_SOURCES = 5;
 const RECOMMEND_SHOW = 20;
 const RECOMMEND_MAX = 60;
 const RELATED_SHOW = 10;
@@ -2666,7 +3602,7 @@ const similarsCache = new Map();
 const similarsInflight = new Map();
 const sequelsCache = new Map();
 let collectionsTab = localStorage.getItem('zibCollectionsTab') === 'favorites' ? 'favorites' : 'recommendations';
-let recommendState = { sig: '', html: '' };
+let recommendState = null;
 let recommendSeq = 0;
 
 
@@ -2958,6 +3894,7 @@ function ensureCollectionsUI() {
 }
 
 function setCollectionsTab(tab) {
+    if (tab === 'favorites' && denyFavorites()) tab = 'recommendations';
     collectionsTab = tab === 'favorites' ? 'favorites' : 'recommendations';
     localStorage.setItem('zibCollectionsTab', collectionsTab);
     renderCollections();
@@ -2965,7 +3902,14 @@ function setCollectionsTab(tab) {
 
 function renderCollections() {
     const ui = ensureCollectionsUI();
-    if (!ui) return renderFavoritesTab();
+    if (!ui) { if (!denyFavorites()) renderFavoritesTab(); return; }
+
+    if (denyFavorites() && collectionsTab === 'favorites') {
+        collectionsTab = 'recommendations';
+        localStorage.setItem('zibCollectionsTab', collectionsTab);
+    }
+    const favTab = document.getElementById('collections-tab-favorites');
+    if (favTab) favTab.classList.toggle('hidden', denyFavorites());
 
     const isRec = collectionsTab === 'recommendations';
     document.getElementById('collections-tab-recommendations').setAttribute('aria-selected', String(isRec));
@@ -2985,30 +3929,68 @@ function renderCollections() {
 }
 
 
-async function buildRecommendations() {
-    const sources = favorites.slice(0, RECOMMEND_SOURCES);
-    const lists = await mapLimit(sources, 3, src => getSimilars(src.kinopoiskId).catch(() => null));
+function recommendationInputs() {
+    const likes = denyFavorites() ? [] : favorites.map(slimMovie).filter(Boolean);
+    const history = getHistory().map(slimMovie).filter(Boolean);
+    const signals = new Map();
+    const groups = [
+        { movies: likes, limit: RECOMMEND_LIKE_SOURCES, weight: 2, label: 'По вашему лайку' },
+        { movies: history, limit: RECOMMEND_HISTORY_SOURCES, weight: 1, label: 'Похоже на просмотренное' }
+    ];
+    const selected = new Set();
+    for (const { movies, limit, weight, label } of groups) {
+        const ids = new Set();
+        for (const movie of movies) {
+            const id = movieIdOf(movie);
+            if (ids.has(id)) continue;
+            const strength = weight * (1 + 0.5 / (ids.size + 1));
+            if (ids.size < limit) selected.add(id);
+            ids.add(id);
+            const title = movie.nameRu || movie.nameOriginal || movie.nameEn || `Фильм #${id}`;
+            const previous = signals.get(id);
+            if (previous) previous.weight += strength;
+            else signals.set(id, { id, weight: strength, because: `${label}: ${title}` });
+        }
+    }
+    // Если один источник не заполнил квоту, добираем уникальные фильмы из другого.
+    for (const id of signals.keys()) {
+        if (selected.size >= RECOMMEND_LIKE_SOURCES + RECOMMEND_HISTORY_SOURCES) break;
+        selected.add(id);
+    }
+    return {
+        sources: [...selected].map(id => signals.get(id)),
+        excluded: new Set(signals.keys())
+    };
+}
+
+async function buildRecommendations(sources, excluded) {
+    if (!sources.length) {
+        const popular = (await loadPopularPool()).slice(0, RECOMMEND_SHOW);
+        return { items: popular.map(movie => ({ movie })), failed: popular.length ? 0 : 1 };
+    }
+
+    const lists = await mapLimit(sources, 3, src => getSimilars(src.id).catch(() => null));
 
     const scores = new Map();
     lists.forEach((items, rank) => {
         if (!items) return;
-        const weight = 1 + 0.5 * (sources.length - rank) / sources.length;
-        const title = sources[rank].nameRu || sources[rank].nameOriginal || sources[rank].nameEn || '';
+        const { weight, because } = sources[rank];
+        const seen = new Set();
         items.forEach((movie, idx) => {
             const id = movieIdOf(movie);
-            if (!id || favIds.has(id)) return;
+            if (!id || excluded.has(id) || seen.has(id)) return;
+            seen.add(id);
             const gain = weight * (1 - 0.6 * idx / items.length);
-            const entry = scores.get(id) || { movie, score: 0, best: 0, because: title };
+            const entry = scores.get(id) || { movie, score: 0, best: 0, because };
             entry.score += gain;
-            if (gain > entry.best) { entry.best = gain; entry.because = title; }
+            if (gain > entry.best) { entry.best = gain; entry.because = because; }
             scores.set(id, entry);
         });
     });
 
     return {
         items: [...scores.values()].sort((a, b) => b.score - a.score).slice(0, RECOMMEND_MAX),
-        failed: lists.filter(l => !l).length,
-        total: sources.length
+        failed: lists.filter(l => !l).length
     };
 }
 
@@ -3018,51 +4000,40 @@ async function renderRecommendations(box) {
         <p class="text-sm text-m3-secondary">${text}</p>${extra}
     </div>`;
 
-    if (!authUser) {
-        box.innerHTML = note('fa-solid fa-user-lock', 'Войдите в профиль: подборка строится из фильмов, которые вы лайкнули.',
-            `<button onclick="switchNavTab('profile')" class="px-5 py-2 rounded-full bg-m3-primary text-m3-onPrimary text-sm font-bold cursor-pointer">Открыть профиль</button>`);
-        return;
-    }
-    if (!favorites.length) {
-        box.innerHTML = note('fa-regular fa-heart', 'Лайкните несколько фильмов или сериалов, и здесь появится подборка похожих.');
-        return;
-    }
-
-    const sig = favorites.slice(0, RECOMMEND_SOURCES).map(m => m.kinopoiskId).join(',');
-    if (recommendState.sig === sig && recommendState.html) {
-        box.innerHTML = recommendState.html;
-        observeForMeta(box);
-        return;
-    }
-
     const seq = ++recommendSeq;
-    box.innerHTML = `<div class="text-center py-12">${zibLoader('2.75rem')}<div class="text-sm text-m3-outline mt-3">Подбираем фильмы по вашим лайкам...</div></div>`;
-
-    let result;
-    try {
-        result = await buildRecommendations();
-    } catch (err) {
-        result = { items: [], failed: 1, total: 1 };
+    const { sources, excluded } = recommendationInputs();
+    const sig = JSON.stringify([sources, [...excluded]]);
+    let result = recommendState?.sig === sig ? recommendState.result : null;
+    if (!result) {
+        box.innerHTML = `<div class="text-center py-12">${zibLoader('2.75rem')}<div class="text-sm text-m3-outline mt-3">${sources.length ? 'Подбираем фильмы и сериалы по лайкам и истории…' : 'Загружаем популярное…'}</div></div>`;
+        try {
+            result = await buildRecommendations(sources, excluded);
+        } catch {
+            result = { items: [], failed: 1 };
+        }
     }
     if (seq !== recommendSeq || currentActiveTab !== 'collections' || collectionsTab !== 'recommendations') return;
 
     if (!result.items.length) {
         const broke = result.failed > 0;
         box.innerHTML = note(broke ? 'fa-solid fa-triangle-exclamation' : 'fa-regular fa-face-meh',
-            broke ? 'Не удалось получить подборку. Проверьте соединение и попробуйте ещё раз.' : 'Пока нечего предложить: для ваших лайков не нашлось похожих.',
-            broke ? `<button onclick="recommendState = { sig: '', html: '' }; renderCollections()" class="px-5 py-2 rounded-full bg-m3-primary text-m3-onPrimary text-sm font-bold cursor-pointer">Повторить</button>` : '');
+            broke ? 'Не удалось получить подборку. Проверьте соединение и попробуйте ещё раз.' : 'Пока не нашлось новых фильмов или сериалов по вашим лайкам и истории.',
+            broke ? `<button onclick="renderCollections()" class="px-5 py-2 rounded-full bg-m3-primary text-m3-onPrimary text-sm font-bold cursor-pointer">Повторить</button>` : '');
         return;
     }
 
-    const because = new Map(result.items.map(item => [movieIdOf(item.movie), item.because]));
-    const used = Math.min(favorites.length, RECOMMEND_SOURCES);
-    const html = `<div data-reveal-root class="space-y-4">
-        <p class="text-xs text-m3-outline">Подобрано по вашему избранному (${used}): фильмы и сериалы, похожие на лайкнутые.</p>
-        ${movieGrid(result.items.map(item => item.movie), RECOMMEND_SHOW, movie => 'Похоже на «' + because.get(movieIdOf(movie)) + '»')}
+    let caption = null;
+    if (sources.length && getUiOption('recommendationCaptions')) {
+        const because = new Map(result.items.map(item => [movieIdOf(item.movie), item.because]));
+        caption = movie => because.get(movieIdOf(movie));
+    }
+    if (!result.failed) recommendState = { sig, result };
+    box.innerHTML = `<div data-reveal-root class="space-y-4">
+        ${sources.length
+            ? '<p class="text-xs text-m3-outline">Рекомендации по вашим лайкам и недавней истории просмотров.</p>'
+            : sectionHeading('fa-solid fa-fire', 'Популярное сейчас')}
+        ${movieGrid(result.items.map(item => item.movie), RECOMMEND_SHOW, caption)}
     </div>`;
-
-    recommendState = { sig, html };
-    box.innerHTML = html;
     observeForMeta(box);
 }
 

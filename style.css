@@ -112,25 +112,27 @@ button:not(:disabled):active { scale: .96; }
 }
 
  
- 
-.slider-fade {
-    position: absolute;
-    top: 0;       
-    height: 100%;
-    width: 4rem;
-    z-index: 5;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity .25s ease;
-}
-.slider-fade.is-on { opacity: 1; }
-.slider-fade-l {
-    left: -2rem;
-    background: linear-gradient(to right, rgb(var(--m3-surface)) 0%, rgb(var(--m3-surface) / .65) 45%, rgb(var(--m3-surface) / 0) 100%);
-}
-.slider-fade-r {
-    right: -2rem;
-    background: linear-gradient(to left, rgb(var(--m3-surface)) 0%, rgb(var(--m3-surface) / .65) 45%, rgb(var(--m3-surface) / 0) 100%);
+  
+/* Края слайдера растворяются маской: карточки плавно уходят в фон,
+   но поверх них не рисуется тёмная полоса (раньше она затемняла бока карточек). */
+.fade-slider {
+    --slider-fade-l: 0px;
+    --slider-fade-r: 0px;
+    /* p-8/-m-8 даёт 2rem запаса под тени; маска начинает работать от края контента. */
+    -webkit-mask-image: linear-gradient(to right,
+        transparent 0,
+        transparent 2rem,
+        #000 calc(2rem + var(--slider-fade-l)),
+        #000 calc(100% - 2rem - var(--slider-fade-r)),
+        transparent calc(100% - 2rem),
+        transparent 100%);
+    mask-image: linear-gradient(to right,
+        transparent 0,
+        transparent 2rem,
+        #000 calc(2rem + var(--slider-fade-l)),
+        #000 calc(100% - 2rem - var(--slider-fade-r)),
+        transparent calc(100% - 2rem),
+        transparent 100%);
 }
 
  
@@ -150,6 +152,14 @@ button:not(:disabled):active { scale: .96; }
 }
 .fade-slider.is-dragging * { user-select: none; }
 
+/* Крупные карточки в слайдерах: тень шире, чтобы она читалась по бокам высоких постеров. */
+.slider-card {
+    box-shadow: 0 1px 2px rgb(0 0 0 / .35), 0 8px 18px -6px rgb(0 0 0 / .45), 0 20px 38px -20px rgb(0 0 0 / .5);
+}
+.slider-card:hover {
+    box-shadow: 0 2px 4px rgb(0 0 0 / .35), 0 12px 26px -8px rgb(0 0 0 / .5), 0 28px 52px -24px rgb(0 0 0 / .55);
+}
+
  
 .nav-label {
     display: inline-block;
@@ -165,8 +175,15 @@ button:not(:disabled):active { scale: .96; }
     margin-left: .5rem;
     opacity: 1;
 }
-@media (min-width: 640px) {
-    .nav-tab-btn .nav-label { max-width: none; margin-left: .5rem; opacity: 1; transition: none; }
+/* Подписи вкладок: на телефоне — только у активной, на планшетах и небольших
+   ноутбуках — скрыты (иначе шапка не вмещает все вкладки), с xl — у всех. */
+@media (min-width: 640px) and (max-width: 1279.98px) {
+    .nav-tab-btn .nav-label,
+    .nav-tab-btn.is-active-tab .nav-label { max-width: 0; margin-left: 0; opacity: 0; }
+}
+@media (min-width: 1280px) {
+    .nav-tab-btn .nav-label,
+    .nav-tab-btn.is-active-tab .nav-label { max-width: none; margin-left: .5rem; opacity: 1; transition: none; }
     .nav-tab-btn .nav-label-mobile-only { display: none; }
 }
 
@@ -221,6 +238,9 @@ button:not(:disabled):active { scale: .96; }
 .group:hover .hist-remove-btn, .hist-remove-btn:focus-visible { opacity: 1; }
 @media (hover: none) { .hist-remove-btn { opacity: 1; } }
 
+body.no-favorites .fav-btn,
+body.no-favorites-edit .fav-btn { display: none !important; }
+
  
 .zib-modal {
     position: fixed;
@@ -242,6 +262,11 @@ button:not(:disabled):active { scale: .96; }
     transition: transform .3s cubic-bezier(.2, .8, .2, 1);
 }
 .zib-modal.is-open .zib-modal-box { transform: none; }
+
+#poster-viewer { overflow: clip; touch-action: none; }
+#poster-viewer-img { position: relative; cursor: zoom-in; user-select: none; }
+#poster-viewer-img.is-zoomed { cursor: grab; }
+#poster-viewer-img.is-zoomed:active { cursor: grabbing; }
 
  
 .zib-loader {
@@ -269,13 +294,44 @@ button:not(:disabled):active { scale: .96; }
     vertical-align: -0.2em;
 }
 
+#logo-icon {
+    transition: transform .2s cubic-bezier(.2, .8, .2, 1);
+}
+.logo-md3-loader {
+    --logo-shape-scale: 1.28;
+    --logo-blend: 0;
+    --logo-pulse: 0;
+    position: absolute;
+    inset: 0;
+    translate: calc(-1.5px * var(--logo-blend)) 0;
+    scale: calc(1 + (var(--logo-shape-scale) - 1) * var(--logo-blend) + var(--logo-pulse));
+    color: rgb(var(--m3-primary-container));
+    pointer-events: none;
+}
+.logo-md3-loader svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: currentColor;
+    filter: drop-shadow(0 3px 4px rgb(0 0 0 / .15));
+}
+#header-logo.is-loading #logo-icon {
+    transform: none;
+    scale: 1;
+}
+@media (max-width: 767px) {
+    .logo-md3-loader { --logo-shape-scale: 1.04; }
+}
+
 @keyframes zib-loader-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .zib-loader svg { animation: none; } }
 
 @media (max-width: 767px) {
     #header-logo {
         max-height: 2.5rem;
-        overflow: hidden;
+        /* Не обрезаем фигуры по краям иконки: на телефоне загрузчик шире
+           самой плашки и должен свободно выходить за её пределы. */
+        overflow: visible;
         transition: max-height .28s cubic-bezier(.4,0,.2,1), margin-bottom .28s cubic-bezier(.4,0,.2,1),
                     opacity .2s ease, transform .28s cubic-bezier(.4,0,.2,1);
     }
@@ -285,6 +341,9 @@ button:not(:disabled):active { scale: .96; }
         opacity: 0;
         transform: translateY(-8px);
         pointer-events: none;
+        /* Скрываем содержимое только в свёрнутом состоянии, когда высота
+           анимируется до нуля. */
+        overflow: hidden;
     }
 }
 
@@ -371,4 +430,275 @@ button:not(:disabled):active { scale: .96; }
 }
 @media (prefers-reduced-motion: reduce) {
     .collections-tab-check { transition: opacity .18s ease; }
+}
+
+ 
+/* Панель настроек сеанса: высота карточки растёт вместе с содержимым,
+   поэтому фон и текст раскрываются одновременно. */
+.session-settings-panel {
+    display: grid;
+    grid-template-rows: 1fr;
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid rgb(var(--m3-outline-variant) / .2);
+    animation: sessionPanelIn .34s cubic-bezier(.2, 0, 0, 1) both;
+}
+.session-settings-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+@keyframes sessionPanelIn {
+    from {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        margin-top: 0;
+        padding-top: 0;
+        border-top-color: rgb(var(--m3-outline-variant) / 0);
+    }
+    to {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        margin-top: .75rem;
+        padding-top: .75rem;
+        border-top-color: rgb(var(--m3-outline-variant) / .2);
+    }
+}
+@keyframes sessionPanelOut {
+    from {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        margin-top: .75rem;
+        padding-top: .75rem;
+        border-top-color: rgb(var(--m3-outline-variant) / .2);
+    }
+    to {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        margin-top: 0;
+        padding-top: 0;
+        border-top-color: rgb(var(--m3-outline-variant) / 0);
+    }
+}
+.session-settings-panel.is-closing {
+    animation: sessionPanelOut .2s cubic-bezier(.4, 0, 1, 1) both;
+    pointer-events: none;
+}
+
+/* Токен: два слоя — сам токен и точки. При скрытии токен плавно уходит в блюр,
+   а точки проявляются из блюра, поэтому резкого превращения нет. */
+.token-value { display: grid; cursor: pointer; }
+.token-value .token-real,
+.token-value .token-mask {
+    grid-area: 1 / 1;
+    min-width: 0;
+    transition: opacity .3s ease, filter .35s ease;
+}
+.token-value .token-mask { opacity: 0; filter: blur(5px); user-select: none; pointer-events: none; }
+.token-value.is-masked .token-real { opacity: 0; filter: blur(5px); user-select: none; }
+.token-value.is-masked .token-mask { opacity: .72; filter: blur(3px); }
+.token-value.is-locked { cursor: default; }
+
+/* Кнопка копирования токена: при нажатии круг превращается в скруглённый квадрат (M3 expressive). */
+.token-copy-btn {
+    border-radius: 9999px;
+    transition: border-radius .25s cubic-bezier(.2, 0, 0, 1), transform .15s ease, background-color .2s ease, opacity .2s ease;
+}
+.token-copy-btn:active,
+.token-copy-btn.is-copied { border-radius: .9rem; }
+.token-copy-btn:active { transform: scale(.93); }
+
+/* Роль и разрешения как компактный конфиг */
+.session-role-card {
+    display: flex;
+    align-items: stretch;
+    gap: .5rem;
+}
+.session-perms-toggle {
+    flex: none;
+    width: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1rem;
+    background: rgb(var(--m3-surface-container-high));
+    color: rgb(var(--m3-on-surface));
+    border: 1px solid rgb(var(--m3-outline-variant) / .35);
+    cursor: pointer;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease, border-radius .25s cubic-bezier(.2, 0, 0, 1);
+}
+.session-perms-toggle:hover { background: rgb(var(--m3-surface-container-highest)); }
+.session-perms-toggle[aria-expanded="true"] {
+    border-radius: 9999px;
+    background: rgb(var(--m3-primary-container));
+    color: rgb(var(--m3-on-primary-container));
+    border-color: transparent;
+}
+.session-role-summary {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .7rem .9rem;
+    border-radius: 1rem;
+    background: rgb(var(--m3-surface-container-low));
+    border: 1px solid rgb(var(--m3-outline-variant) / .2);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .2s ease, border-color .2s ease;
+}
+.session-role-summary:hover { background: rgb(var(--m3-surface-container-high)); }
+.session-role-summary[aria-expanded="true"] { border-color: rgb(var(--m3-primary) / .5); }
+.session-role-summary .session-role-chevron { transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+.session-role-summary[aria-expanded="true"] .session-role-chevron { transform: rotate(180deg); }
+
+.session-role-picker,
+.session-perms-editor,
+.settings-folder {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows .3s cubic-bezier(.2, 0, 0, 1), opacity .25s ease;
+}
+.session-role-picker.is-open,
+.session-perms-editor.is-open,
+.settings-folder.is-open { grid-template-rows: 1fr; opacity: 1; }
+.settings-folder-inner { min-height: 0; overflow: hidden; }
+/* Шапка папки не «пружинит» при нажатии: иначе полупрозрачный оттенок
+   уменьшается и становятся видны его прямые углы внутри скруглённой карточки. */
+button.settings-folder-toggle:active { scale: 1; }
+.settings-folder-chevron { transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+.settings-folder-toggle[aria-expanded="true"] .settings-folder-chevron { transform: rotate(180deg); }
+
+.token-rotation-slider {
+    position: relative;
+    --rotation-progress: 44.23%;
+}
+.token-rotation-slider input {
+    appearance: none;
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    background: transparent;
+    cursor: pointer;
+}
+.token-rotation-slider input:disabled { cursor: default; opacity: .6; }
+.token-rotation-slider input::-webkit-slider-thumb {
+    appearance: none;
+    width: .5rem;
+    height: 1.65rem;
+    border-radius: 999px;
+    background: rgb(var(--m3-primary));
+}
+.token-rotation-slider input::-moz-range-thumb {
+    width: .5rem;
+    height: 1.65rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(var(--m3-primary));
+}
+.token-rotation-track,
+.token-rotation-wave {
+    position: absolute;
+    inset-inline: .25rem;
+    top: 50%;
+    translate: 0 -50%;
+    pointer-events: none;
+}
+.token-rotation-track {
+    height: .25rem;
+    border-radius: 999px;
+    --rotation-fill: rgb(var(--m3-primary));
+    background: linear-gradient(to right, var(--rotation-fill) var(--rotation-progress), rgb(var(--m3-surface-container-highest)) var(--rotation-progress));
+}
+.token-rotation-wave {
+    width: calc(100% - .5rem);
+    height: 28px;
+    overflow: visible;
+    opacity: 0;
+    color: rgb(var(--m3-primary));
+}
+.token-rotation-slider.is-waving .token-rotation-track { --rotation-fill: transparent; }
+.token-rotation-slider.is-waving .token-rotation-wave { opacity: 1; }
+.session-role-picker-inner,
+.session-perms-editor-inner {
+    min-height: 0;
+    overflow: hidden;
+    padding-top: 0;
+    transition: padding-top .3s cubic-bezier(.2, 0, 0, 1);
+}
+.session-role-picker-inner { display: grid; gap: .4rem; }
+.session-role-picker.is-open .session-role-picker-inner,
+.session-perms-editor.is-open .session-perms-editor-inner { padding-top: .45rem; }
+
+.session-role-option {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    width: 100%;
+    padding: .6rem .8rem;
+    border-radius: .9rem;
+    background: rgb(var(--m3-surface-container-low));
+    border: 1px solid rgb(var(--m3-outline-variant) / .25);
+    color: rgb(var(--m3-on-surface));
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+.session-role-option:hover { background: rgb(var(--m3-surface-container-high)); }
+.session-role-option[aria-checked="true"] {
+    background: rgb(var(--m3-primary-container));
+    color: rgb(var(--m3-on-primary-container));
+    border-color: rgb(var(--m3-primary) / .4);
+}
+.session-role-radio {
+    position: relative;
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 9999px;
+    border: 2px solid rgb(var(--m3-outline));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color .2s ease;
+}
+.session-role-option[aria-checked="true"] .session-role-radio {
+    border-color: rgb(var(--m3-primary));
+    /* Точка рисуется градиентом в том же боксе, что и кольцо, поэтому она всегда
+       концентрична кольцу даже при дробном положении элемента на экране. */
+    background: radial-gradient(circle at center, rgb(var(--m3-primary)) 0 .25rem, transparent calc(.25rem + .5px));
+}
+
+.zib-switch.is-disabled { opacity: .38; pointer-events: none; }
+
+@keyframes sessionChevronFlip {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(180deg); }
+}
+.session-chevron { transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
+.session-chevron.is-open { animation: sessionChevronFlip .3s cubic-bezier(.2, 0, 0, 1) both; transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+    .session-settings-panel,
+    .session-settings-panel.is-closing,
+    .session-chevron.is-open { animation: none; }
+    .session-chevron { transition: none; }
+    .token-value,
+    .token-value .token-real,
+    .token-value .token-mask,
+    .token-copy-btn,
+    .session-role-picker,
+    .session-perms-editor,
+    .settings-folder,
+    .settings-folder-chevron,
+    .session-role-picker-inner,
+    .session-perms-editor-inner,
+    .session-role-summary .session-role-chevron { transition: none; }
 }
