@@ -989,6 +989,7 @@ window.onload = function() {
     initSliderMouse();
     initHeaderLogoAutohide();
     initLogoEasterEgg();
+    initTabSwipeNavigation();
     loadHomeData();
     renderHistory();
     initAuth();
@@ -1377,6 +1378,42 @@ function updateNavIndicator(tabName) {
         }
     }
     navAnimFrame = requestAnimationFrame(step);
+}
+
+function initTabSwipeNavigation() {
+    const main = document.getElementById('main-content');
+    if (!main) return;
+
+    let start = null;
+    main.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1 || activeMovieId) { start = null; return; }
+        const target = e.target;
+        if (target.closest('button, a, input, textarea, select, [role="button"], .fade-slider, #poster-viewer, #player-view')) {
+            start = null;
+            return;
+        }
+        const touch = e.touches[0];
+        start = { x: touch.clientX, y: touch.clientY };
+    }, { passive: true });
+
+    main.addEventListener('touchend', e => {
+        if (!start || e.changedTouches.length !== 1) { start = null; return; }
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        start = null;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+
+        const tabs = NAV_TAB_ORDER.filter(tab => {
+            const button = document.getElementById('nav-btn-' + tab);
+            return button && !button.classList.contains('hidden');
+        });
+        const index = tabs.indexOf(currentActiveTab);
+        const next = tabs[index + (dx < 0 ? 1 : -1)];
+        if (next) switchNavTab(next);
+    }, { passive: true });
+
+    main.addEventListener('touchcancel', () => { start = null; }, { passive: true });
 }
 
 function switchNavTab(tabName) {
@@ -2467,54 +2504,51 @@ function initTokenRotationWave() {
     const control = slider.parentElement;
     const wave = control.querySelector('.token-rotation-wave');
     const path = wave.querySelector('path');
+    const panel = document.getElementById('token-rotation-settings');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let pointer = null;
-    let frame = 0, last = 0, amplitude = 0, phase = 0;
+    let frame = 0, last = 0, phase = 0;
 
     function draw(now) {
+        frame = 0;
+        if (document.hidden || panel.classList.contains('hidden')) { last = 0; return; }
         const dt = last ? Math.min(now - last, 32) : 16;
         last = now;
-        const dragging = pointer !== null && !slider.disabled;
-        const target = dragging ? 1 : 0;
-        amplitude = reducedMotion.matches ? target : amplitude + (target - amplitude) * (1 - Math.exp(-dt / 65));
-        if (!dragging && amplitude < .01) {
-            control.classList.remove('is-waving');
-            frame = last = amplitude = 0;
-            return;
+        if (!reducedMotion.matches) phase = (phase - dt * .004) % (2 * Math.PI);
+        const trackWidth = wave.getBoundingClientRect().width;
+        const length = trackWidth * slider.valueAsNumber / Number(slider.max);
+        const wavelength = 80;
+        const smoothstep = value => {
+            const t = Math.max(0, Math.min(1, value));
+            return t * t * (3 - 2 * t);
+        };
+        function buildPath(end) {
+            const positions = new Set([end]);
+            for (let x = 1; x < end; x++) positions.add(x);
+            let line = 'M0 14';
+            for (const x of [...positions].sort((a, b) => a - b)) {
+                // Привязка к фиксированным координатам не растягивает волну при движении бегунка.
+                const envelope = smoothstep(x / 36);
+                const y = 14 + Math.sin(x / wavelength * 2 * Math.PI + phase) * 7 * envelope;
+                line += `L${x.toFixed(2)} ${y.toFixed(2)}`;
+            }
+            return line;
         }
 
-        if (!reducedMotion.matches) phase = (phase - dt * .013) % (2 * Math.PI);
-        const length = wave.getBoundingClientRect().width * slider.valueAsNumber / Number(slider.max);
-        const segments = Math.ceil(length);
-        const tailWavelength = 80;
-        const headWavelength = 64;
-        const wavelengthDrop = tailWavelength - headWavelength;
-        let line = 'M0 14';
-        for (let i = 1; i <= segments; i++) {
-            const x = length * i / segments;
-            const remaining = length - x;
-            const nearThumb = Math.max(0, 1 - remaining / 48);
-            const envelope = Math.min(1, x / 8, remaining / 8) * (1 - .5 * nearThumb);
-            // Сокращаем длину волны по всей змейке, сохраняя непрерывное движение.
-            const cycles = -length / wavelengthDrop * Math.log1p(-wavelengthDrop * x / (tailWavelength * length));
-            const angle = cycles * 2 * Math.PI + phase;
-            const y = 14 + Math.sin(angle) * 7 * amplitude * envelope;
-            line += `L${x.toFixed(2)} ${y.toFixed(2)}`;
-        }
-        path.setAttribute('d', line);
+        path.setAttribute('d', buildPath(length));
         control.classList.add('is-waving');
+        if (!reducedMotion.matches) frame = requestAnimationFrame(draw);
+    }
+
+    function start() {
+        if (frame || document.hidden || panel.classList.contains('hidden')) return;
         frame = requestAnimationFrame(draw);
     }
 
-    slider.addEventListener('pointerdown', e => {
-        if (e.button !== 0 || pointer !== null) return;
-        pointer = e.pointerId;
-        if (!frame) frame = requestAnimationFrame(draw);
-    });
-    const release = e => { if (pointer === e.pointerId) pointer = null; };
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    window.addEventListener('blur', () => { pointer = null; });
+    control.classList.add('is-waving');
+    slider.addEventListener('input', start);
+    document.addEventListener('visibilitychange', start);
+    new MutationObserver(start).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    start();
 }
 
 function canConfigureTokenRotation() {

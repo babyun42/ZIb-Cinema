@@ -623,7 +623,9 @@ button.settings-folder-toggle:active { scale: 1; }
     opacity: 0;
     color: rgb(var(--m3-primary));
 }
-.token-rotation-slider.is-waving .token-rotation-track { --rotation-fill: transparent; }
+.token-rotation-slider.is-waving .token-rotation-track {
+    background: linear-gradient(to right, transparent var(--rotation-progress), rgb(var(--m3-surface-container-highest)) var(--rotation-progress));
+}
 .token-rotation-slider.is-waving .token-rotation-wave { opacity: 1; }
 .session-role-picker-inner,
 .session-perms-editor-inner {
